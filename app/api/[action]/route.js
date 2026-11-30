@@ -163,6 +163,44 @@ const actions = {
     }
     return { stock_restant: r.stock_restant, montant: Number(r.montant), alerte };
   },
+  // Panier : plusieurs articles (Fanta + Coca + Sprite…) validés en une seule fois
+  async panier(sb, b) {
+    const { u, e } = await session(sb);
+    const type = b.type === 'reception' ? 'reception' : 'vente';
+    const bq = await boutiqueAutorisee(sb, u, e, b.boutique_id);
+    const lignes = (Array.isArray(b.lignes) ? b.lignes : []).map(l => ({ article_id: l.article_id, quantite: Math.round(Number(l.quantite)) }))
+      .filter(l => l.article_id && l.quantite > 0).slice(0, 50);
+    if (!lignes.length) throw new Erreur('Le panier est vide.');
+    const ids = [...new Set(lignes.map(l => l.article_id))];
+    const [{ data: arts }, { data: sts }] = await Promise.all([
+      sb.from('articles').select('id,nom,seuil_alerte').eq('entreprise_id', e.id).eq('actif', true).in('id', ids),
+      sb.from('stocks').select('article_id,quantite').eq('boutique_id', bq.id).in('article_id', ids)
+    ]);
+    const am = Object.fromEntries((arts || []).map(a => [a.id, a]));
+    const sm = Object.fromEntries((sts || []).map(s => [s.article_id, s.quantite]));
+    // Vérifier tout le panier AVANT d'enregistrer, pour ne jamais valider à moitié
+    const besoin = {};
+    for (const l of lignes) {
+      if (!am[l.article_id]) throw new Erreur('Un article du panier n\'existe plus. Rechargez la page.');
+      besoin[l.article_id] = (besoin[l.article_id] || 0) + l.quantite;
+    }
+    if (type === 'vente') for (const id of ids) if (besoin[id] > (sm[id] || 0)) throw new Erreur(`Stock insuffisant pour ${am[id].nom} : il reste ${sm[id] || 0}.`);
+    let total = 0, nb = 0; const alertes = [], detail = [];
+    for (const id of ids) {
+      const { data, error } = await sb.rpc('enregistrer_mouvement', { p_entreprise: e.id, p_boutique: bq.id, p_article: id, p_utilisateur: u.id, p_type: type, p_quantite: besoin[id] });
+      if (error) throw new Erreur(`${am[id].nom} : ${error.message.replace(/^.*?:\s*/, '')}${detail.length ? ' (les articles précédents sont enregistrés)' : ''}`);
+      const r = data[0];
+      total += Number(r.montant); nb += besoin[id];
+      detail.push({ article: am[id].nom, quantite: besoin[id], montant: Number(r.montant), stock_restant: r.stock_restant });
+      if (type === 'vente' && r.stock_restant <= r.seuil) alertes.push({ article: am[id].nom, stock_restant: r.stock_restant, seuil: r.seuil });
+    }
+    notifierN8n(type, e, { boutique: bq.nom, vendeur: u.nom, articles: detail, montant: total });
+    for (const a of alertes) {
+      notifierN8n('stock_bas', e, { boutique: bq.nom, ...a });
+      envoyerWhatsApp(e.whatsapp_patron, `⚠️ *Stock bas – ${bq.nom}*\n${a.article} : il reste ${a.stock_restant}.\nPensez à réapprovisionner.\n— My automation`).catch(() => {});
+    }
+    return { total, nb, detail, alertes: alertes.length };
+  },
   async inventaire(sb, b) {
     // Le responsable fixe la quantité réelle (comptage de départ ou correction)
     const { u, e } = await session(sb); patron(u);

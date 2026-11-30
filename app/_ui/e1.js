@@ -106,38 +106,60 @@ function Accueil({ me, ouvrir, onLogout, notif }) {
 function Mouvement({ me, notif, retour, type }) {
   const [articles, load] = useArticles(notif);
   const [bq, setBq] = useState(boutiqueDefaut(me));
-  const [q, setQ] = useState(''); const [sel, setSel] = useState(null); const [n, setN] = useState(1); const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState(''); const [panier, setPanier] = useState({}); const [ouvert, setOuvert] = useState(false); const [busy, setBusy] = useState(false);
   const vente = type === 'vente', d = me.entreprise.devise;
+  const am = Object.fromEntries((articles || []).map(a => [a.id, a]));
+  const lignes = Object.entries(panier).filter(([id, n]) => n > 0 && am[id]).map(([id, n]) => ({ a: am[id], n }));
+  const total = lignes.reduce((s, l) => s + l.n * Number(l.a.prix_vente), 0);
+  const nbArt = lignes.reduce((s, l) => s + l.n, 0);
+  const stockDe = a => a.stock[bq] ?? 0;
+  const fixer = (a, n) => setPanier(p => ({ ...p, [a.id]: Math.max(0, n) }));
+  const ajouter = a => {
+    const n = (panier[a.id] || 0) + 1;
+    if (vente && n > stockDe(a)) return notif(`Il n'y a que ${stockDe(a)} ${a.nom} en stock.`, 1);
+    fixer(a, n);
+  };
+  const changerBoutique = v => { setBq(v); setPanier({}); };
+  const trop = lignes.filter(l => vente && l.n > stockDe(l.a));
   const valider = async () => {
     setBusy(true);
     try {
-      const r = await api('mouvement', { type, boutique_id: bq, article_id: sel.id, quantite: n });
-      notif(vente ? `Vente enregistrée${r.montant ? ' · ' + money(r.montant, d) : ''} · il reste ${r.stock_restant}${r.alerte ? ' · stock bas' : ''}` : `Réception enregistrée · stock : ${r.stock_restant}`);
-      setSel(null); setN(1); setQ(''); load();
-    } catch (e) { notif(e.message, 1); } finally { setBusy(false); }
+      const r = await api('panier', { type, boutique_id: bq, lignes: lignes.map(l => ({ article_id: l.a.id, quantite: l.n })) });
+      notif(vente ? `Vente enregistrée · ${r.nb} article(s) · ${money(r.total, d)}${r.alertes ? ' · stock bas' : ''}` : `Réception enregistrée · ${r.nb} article(s)`);
+      setPanier({}); setOuvert(false); setQ(''); load();
+    } catch (e) { notif(e.message, 1); load(); } finally { setBusy(false); }
   };
   const vis = (articles || []).filter(a => (a.nom + ' ' + (a.categorie || '')).toLowerCase().includes(q.toLowerCase()));
-  const st = sel ? (sel.stock[bq] ?? 0) : 0;
   return (<>
     <Bar titre={vente ? 'Nouvelle vente' : 'Réception'} retour={retour} />
-    <div className="page">
-      <ChoixBoutique me={me} value={bq} onChange={setBq} />
+    <div className="page" style={{ paddingBottom: lignes.length ? 120 : undefined }}>
+      <ChoixBoutique me={me} value={bq} onChange={changerBoutique} />
+      <p className="muted">Touchez chaque article pour l'ajouter{vente ? ' : le total se calcule tout seul' : ''}.</p>
       <Cherche value={q} onChange={setQ} placeholder="Chercher un article" />
       {articles === null ? <div className="squelette" style={{ height: 260 }} aria-busy="true" /> : !vis.length ?
         <div className="card"><Vide Illus={Cartons} titre={q ? 'Aucun article trouvé' : 'Aucun article pour le moment'}>{q ? 'Essayez un autre mot.' : me.user.role === 'patron' ? 'Ajoutez vos articles dans « Mes articles ».' : 'Demandez au responsable d\'ajouter les articles.'}</Vide></div> :
-        <div className="liste">{vis.map(a => { const s = a.stock[bq] ?? 0; return (
-          <button key={a.id} className="item" onClick={() => { setSel(a); setN(1); }}>
-            <span className="t"><b>{a.nom}</b><small>{a.categorie ? a.categorie + ' · ' : ''}{money(a.prix_vente, d)} / {a.unite}</small></span>
-            <span className={'qte' + (s <= 0 ? ' zero' : s <= a.seuil_alerte ? ' bas' : '')} aria-label={`${s} en stock`}>{s}</span>
-          </button>); })}</div>}
+        <div className="liste">{vis.map(a => { const s = stockDe(a), n = panier[a.id] || 0; return (
+          <div key={a.id} className="item" style={n ? { outline: '2px solid var(--bleu)', outlineOffset: -2 } : null}>
+            <button className="t" style={{ flex: 1, textAlign: 'left', background: 'none', border: 0, padding: 0, font: 'inherit', color: 'inherit' }} onClick={() => ajouter(a)}>
+              <b>{a.nom}</b><small>{money(a.prix_vente, d)} / {a.unite} · stock {s}</small></button>
+            {n > 0 && <button className="qte zero" onClick={() => fixer(a, n - 1)} aria-label={`Retirer un ${a.nom}`}>−</button>}
+            <button className={'qte' + (n ? '' : s <= 0 ? ' zero' : s <= a.seuil_alerte ? ' bas' : '')} onClick={() => ajouter(a)} aria-label={`Ajouter un ${a.nom}`}
+              style={n ? { background: 'var(--bleu)', color: '#fff', marginLeft: 6 } : null}>{n ? n : '+'}</button>
+          </div>); })}</div>}
     </div>
-    <Feuille onClose={() => setSel(null)}>{sel && <>
-      <h2>{sel.nom}</h2>
-      <p className="muted">En stock : <b className="num" style={{ color: 'var(--encre)' }}>{unite(st, sel.unite)}</b>{vente ? ' · ' + money(sel.prix_vente, d) + ' l\'unité' : ''}</p>
-      <div className="stepper"><button onClick={() => setN(Math.max(1, n - 1))} aria-label="Moins">−</button><input value={n} inputMode="numeric" aria-label="Quantité" onChange={e => setN(Math.max(1, parseInt(e.target.value) || 1))} /><button onClick={() => setN(n + 1)} aria-label="Plus">+</button></div>
-      {vente && <div className="total-vente"><span>Total à encaisser</span><b>{money(n * sel.prix_vente, d)}</b></div>}
-      {vente && n > st && <p className="erreur" style={{ marginTop: 0, marginBottom: 12 }}><Icone n="non" t={18} />Il n'y a que {st} en stock dans cette boutique.</p>}
-      <button className={'btn' + (vente ? '' : ' vert')} disabled={busy} onClick={valider}>{busy ? 'Enregistrement…' : vente ? 'Valider la vente' : 'Valider la réception'}</button>
+    {lignes.length > 0 && !ouvert && <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, padding: '12px 16px calc(12px + env(safe-area-inset-bottom))', background: 'var(--surface)', boxShadow: '0 -6px 24px rgba(18,24,51,.12)', zIndex: 20 }}>
+      <button className={'btn' + (vente ? '' : ' vert')} onClick={() => setOuvert(true)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span>{nbArt} article(s) · voir le panier</span>{vente && <b>{money(total, d)}</b>}</button></div>}
+    <Feuille onClose={() => setOuvert(false)}>{ouvert && <>
+      <h2>{vente ? 'Panier du client' : 'Articles reçus'}</h2>
+      <div className="list">{lignes.map(({ a, n }) => (
+        <div key={a.id} className="item"><div className="t"><b>{a.nom}</b><small>{vente ? `${n} × ${money(a.prix_vente, d)} = ${money(n * a.prix_vente, d)}` : `stock actuel ${stockDe(a)}`}</small></div>
+          <div className="stepper" style={{ margin: 0, maxWidth: 150 }}><button onClick={() => fixer(a, n - 1)} aria-label="Moins">−</button>
+            <input value={n} inputMode="numeric" aria-label="Quantité" onChange={e => fixer(a, parseInt(e.target.value) || 0)} /><button onClick={() => ajouter(a)} aria-label="Plus">+</button></div></div>))}</div>
+      {vente && <div className="total-vente"><span>Total à encaisser</span><b>{money(total, d)}</b></div>}
+      {trop.map(l => <p key={l.a.id} className="erreur" style={{ marginTop: 0, marginBottom: 8 }}><Icone n="non" t={18} />Il n'y a que {stockDe(l.a)} {l.a.nom} en stock.</p>)}
+      <button className={'btn' + (vente ? '' : ' vert')} disabled={busy || !lignes.length || trop.length > 0} onClick={valider}>{busy ? 'Enregistrement…' : vente ? `Valider la vente · ${money(total, d)}` : 'Valider la réception'}</button>
+      <div style={{ height: 10 }} /><button className="btn sec" onClick={() => { setPanier({}); setOuvert(false); }}>Vider le panier</button>
     </>}</Feuille>
   </>);
 }
