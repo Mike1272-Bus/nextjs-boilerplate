@@ -132,14 +132,14 @@ function Mouvement({ me, notif, retour, type }) {
   const vis = (articles || []).filter(a => (a.nom + ' ' + (a.categorie || '')).toLowerCase().includes(q.toLowerCase()));
   return (<>
     <Bar titre={vente ? 'Nouvelle vente' : 'Réception'} retour={retour} />
-    <div className="page" style={{ paddingBottom: lignes.length ? 120 : undefined }}>
+    <div className="page" style={{ paddingBottom: lignes.length ? 190 : undefined }}>
       <ChoixBoutique me={me} value={bq} onChange={changerBoutique} />
       <p className="muted">Touchez chaque article pour l'ajouter{vente ? ' : le total se calcule tout seul' : ''}.</p>
       <Cherche value={q} onChange={setQ} placeholder="Chercher un article" />
       {articles === null ? <div className="squelette" style={{ height: 260 }} aria-busy="true" /> : !vis.length ?
         <div className="card"><Vide Illus={Cartons} titre={q ? 'Aucun article trouvé' : 'Aucun article pour le moment'}>{q ? 'Essayez un autre mot.' : me.user.role === 'patron' ? 'Ajoutez vos articles dans « Mes articles ».' : 'Demandez au responsable d\'ajouter les articles.'}</Vide></div> :
         <div className="liste">{vis.map(a => { const s = stockDe(a), n = panier[a.id] || 0; return (
-          <div key={a.id} className="item" style={n ? { outline: '2px solid var(--bleu)', outlineOffset: -2 } : null}>
+          <div key={a.id} className="item" style={n ? { background: 'color-mix(in srgb, var(--bleu) 7%, var(--surface))' } : null}>
             <button className="t" style={{ flex: 1, textAlign: 'left', background: 'none', border: 0, padding: 0, font: 'inherit', color: 'inherit' }} onClick={() => ajouter(a)}>
               <b>{a.nom}</b><small>{money(a.prix_vente, d)} / {a.unite} · stock {s}</small></button>
             {n > 0 && <button className="qte zero" onClick={() => fixer(a, n - 1)} aria-label={`Retirer un ${a.nom}`}>−</button>}
@@ -147,8 +147,8 @@ function Mouvement({ me, notif, retour, type }) {
               style={n ? { background: 'var(--bleu)', color: '#fff', marginLeft: 6 } : null}>{n ? n : '+'}</button>
           </div>); })}</div>}
     </div>
-    {lignes.length > 0 && !ouvert && <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, padding: '12px 16px calc(12px + env(safe-area-inset-bottom))', background: 'var(--surface)', boxShadow: '0 -6px 24px rgba(18,24,51,.12)', zIndex: 20 }}>
-      <button className={'btn' + (vente ? '' : ' vert')} onClick={() => setOuvert(true)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+    {lignes.length > 0 && !ouvert && <div style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', width: '100%', maxWidth: 560, bottom: 'calc(84px + env(safe-area-inset-bottom))', padding: '10px 16px', zIndex: 35 }}>
+      <button className={'btn' + (vente ? '' : ' vert')} onClick={() => setOuvert(true)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 10px 28px -8px rgba(18,24,51,.45)' }}>
         <span>{nbArt} article(s) · voir le panier</span>{vente && <b>{money(total, d)}</b>}</button></div>}
     <Feuille onClose={() => setOuvert(false)}>{ouvert && <>
       <h2>{vente ? 'Panier du client' : 'Articles reçus'}</h2>
