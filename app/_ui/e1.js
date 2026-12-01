@@ -61,6 +61,11 @@ function Accueil({ me, ouvrir, onLogout, notif }) {
   const bq = me.boutiques.find(b => b.id === me.user.boutique_id);
   const auj = t?.aujourdhui, hier = t?.hier;
   const evol = auj && hier && hier.total > 0 ? Math.round((auj.total - hier.total) / hier.total * 100) : null;
+  // Bandeau essai / abonnement : visible les 3 derniers jours
+  const fin = me.entreprise.abonnement_fin;
+  const reste = fin ? Math.round((new Date(fin + 'T00:00:00Z') - new Date(new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10) + 'T00:00:00Z')) / 864e5) : null;
+  const finFr = fin ? new Date(fin + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '';
+  const bandeau = reste !== null && (me.entreprise.essai || reste <= 3);
   const h = new Date().getHours(); const salut = h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir';
   const ini = String(me.user.nom || '?').trim().split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase();
   return (<>
@@ -85,6 +90,11 @@ function Accueil({ me, ouvrir, onLogout, notif }) {
       ) : <div className="squelette" style={{ height: 230, opacity: .25 }} aria-busy="true" />)}
     </header>
     <div className="page">
+      {bandeau && <div className="card" style={{ background: reste <= 2 ? 'var(--orange-f)' : 'var(--vert-f)', boxShadow: 'none' }}>
+        <b style={{ display: 'block', color: reste <= 2 ? 'var(--orange)' : 'var(--vert)' }}>{me.entreprise.essai ? 'Essai gratuit' : 'Abonnement'} : {reste > 1 ? `encore ${reste} jours` : reste === 1 ? 'dernier jour demain' : 'dernier jour aujourd\'hui'} (jusqu'au {finFr})</b>
+        <span className="muted">Ensuite : {me.entreprise.montant_mensuel} $ par mois pour garder l'application active. Vos données restent en sécurité.</span>
+        {p && reste <= 3 && <a className="btn petit" style={{ marginTop: 10 }} href={`https://wa.me/243831710181?text=${encodeURIComponent(`Bonjour Mike, je veux continuer My automation pour ${me.entreprise.nom} (${me.entreprise.montant_mensuel} $ par mois).`)}`} target="_blank" rel="noreferrer">Continuer : payer sur WhatsApp</a>}
+      </div>}
       {md.includes('stock') && <button className="action-vente" onClick={() => ouvrir('vente')}>
         <span className="tx"><span className="plus"><Icone n="plus" t={20} /></span><b>Nouvelle vente</b><small>Le stock se met à jour tout seul</small></span>
         <Caisse className="ill" />

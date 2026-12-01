@@ -32,6 +32,10 @@ const num = v => (v === '' || v === null || v === undefined || isNaN(Number(v)))
 const admin = b => { if (!process.env.ADMIN_KEY || b.admin_key !== process.env.ADMIN_KEY) throw new Erreur('Clé administrateur incorrecte.', 403); };
 const aujourdhui = () => new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10);
 const ajouterJours = (base, n) => { const d = new Date(base + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const ESSAI_JOURS = 7;
+// En essai gratuit = installation offerte et pas encore de mois payé (fin ≤ début + 7 jours)
+const enEssai = e => !!(e && e.installation_payee && Number(e.frais_installation) === 0 && e.installation_payee_le && e.abonnement_fin && e.abonnement_fin <= ajouterJours(e.installation_payee_le, ESSAI_JOURS));
+const avecEssai = e => ({ ...e, essai: enEssai(e), essai_debut: enEssai(e) ? e.installation_payee_le : null });
 const CHAMPS_ADMIN = 'id,code,nom,devise,whatsapp_patron,couleur,couleur2,abonnement_actif,abonnement_fin,frais_installation,montant_mensuel,lien_paiement_installation,lien_paiement_mensuel,installation_payee,installation_payee_le';
 const lienOk = v => /^https?:\/\/\S+$/i.test(String(v || '').trim());
 const OPERATEURS = ['mpesa', 'airtel', 'orange', 'mtn'];
@@ -78,7 +82,7 @@ const actions = {
     const { data: boutiques } = await sb.from('boutiques').select('id,nom').eq('entreprise_id', e.id).eq('actif', true).order('created_at');
     return { user: { id: u.id, nom: u.nom, role: u.role, boutique_id: u.boutique_id },
       entreprise: { nom: e.nom, modules: e.modules, devise: e.devise, whatsapp_patron: e.whatsapp_patron, rapport: e.rapport,
-        couleur: e.couleur, couleur2: e.couleur2, abonnement_fin: e.abonnement_fin, debut_journee: heureDebut(e) },
+        couleur: e.couleur, couleur2: e.couleur2, abonnement_fin: e.abonnement_fin, essai: enEssai(e), montant_mensuel: e.montant_mensuel ?? 10, debut_journee: heureDebut(e) },
       boutiques, whatsapp: whatsappActif() };
   },
 
@@ -350,8 +354,12 @@ const actions = {
     const code = txt(b.code, 40).toUpperCase().replace(/\s+/g, '');
     if (!code || !txt(b.nom) || !txt(b.patron_nom) || !/^\d{4,6}$/.test(String(b.patron_pin))) throw new Erreur('Code, nom, responsable et PIN (4 à 6 chiffres) obligatoires.');
     const modules = Array.isArray(b.modules) && b.modules.length ? b.modules : ['stock', 'arrivage'];
-    const payee = b.installation_payee === true;
-    const fin = /^\d{4}-\d{2}-\d{2}$/.test(b.abonnement_fin || '') ? b.abonnement_fin : (payee ? ajouterJours(aujourdhui(), 30) : null);
+    // Par défaut : installation offerte + essai gratuit de 7 jours, puis abonnement mensuel
+    const essai = b.essai !== false;
+    const payee = essai || b.installation_payee === true;
+    const fin = essai ? ajouterJours(aujourdhui(), ESSAI_JOURS)
+      : /^\d{4}-\d{2}-\d{2}$/.test(b.abonnement_fin || '') ? b.abonnement_fin : (payee ? ajouterJours(aujourdhui(), 30) : null);
+    if (essai) b = { ...b, frais_installation: 0 };
     const { data: e, error } = await sb.from('entreprises').insert({ code, nom: txt(b.nom), modules, whatsapp_patron: normTel(b.whatsapp) || null, devise: b.devise === '$' ? '$' : 'FC',
       couleur: couleurOk(b.couleur) ? b.couleur : '#3b4fe4', couleur2: couleurOk(b.couleur2) ? b.couleur2 : '#5667e7',
       ...champsPaiement(b),
@@ -365,7 +373,7 @@ const actions = {
     notifierN8n('nouveau_client', e, { modules, boutiques: noms, frais_installation: e.frais_installation, montant_mensuel: e.montant_mensuel,
       lien_paiement: e.lien_paiement_installation, installation_payee: payee });
     const { id, ...ent } = e;
-    return { code, entreprise: { ...ent, patron_nom: txt(b.patron_nom) } };
+    return { code, entreprise: { ...avecEssai(ent), patron_nom: txt(b.patron_nom) } };
   },
   async admin_lire(sb, b) {
     admin(b);
@@ -373,7 +381,7 @@ const actions = {
     if (!data) throw new Erreur('Code entreprise inconnu.');
     const { data: p } = await sb.from('utilisateurs').select('nom').eq('entreprise_id', data.id).eq('role', 'patron').order('created_at').limit(1);
     const { id, ...ent } = data;
-    return { entreprise: { ...ent, patron_nom: p?.[0]?.nom || '' } };
+    return { entreprise: { ...avecEssai(ent), patron_nom: p?.[0]?.nom || '' } };
   },
   async admin_modifier(sb, b) {
     admin(b);
@@ -395,7 +403,7 @@ const actions = {
       const { data: p } = await sb.from('utilisateurs').select('id').eq('entreprise_id', id).eq('role', 'patron').eq('actif', true).order('created_at').limit(1);
       if (p?.[0]) { await sb.from('utilisateurs').update({ pin_hash: hashPin(b.pin) }).eq('id', p[0].id); pin_change = true; }
     }
-    return { entreprise: ent, pin_change };
+    return { entreprise: avecEssai(ent), pin_change };
   },
   // Paiement Fondeka reçu → 1 clic : installation (active l'app + 30 jours) ou mois suivant (+30 jours)
   async admin_paiement(sb, b) {
@@ -421,7 +429,22 @@ const actions = {
     if (facture_id) await sb.from('factures').update({ statut: 'payee', payee_le: new Date().toISOString() }).eq('id', facture_id);
     notifierN8n('paiement_recu', data, { type, montant: type === 'installation' ? data.frais_installation : data.montant_mensuel, fin: data.abonnement_fin });
     const { id, ...ent } = data;
-    return { type, facture_id, entreprise: { ...ent, patron_nom: p?.[0]?.nom || '' } };
+    return { type, facture_id, entreprise: { ...avecEssai(ent), patron_nom: p?.[0]?.nom || '' } };
+  },
+
+  // Clients dont l'essai ou le mois se termine dans 2 jours ou moins, ou est terminé depuis 7 jours au plus
+  async admin_rappels(sb, b) {
+    admin(b);
+    const auj = aujourdhui();
+    const { data } = await sb.from('entreprises').select(CHAMPS_ADMIN).eq('installation_payee', true)
+      .gte('abonnement_fin', ajouterJours(auj, -7)).lte('abonnement_fin', ajouterJours(auj, 2)).order('abonnement_fin');
+    const out = [];
+    for (const e of data || []) {
+      const { data: p } = await sb.from('utilisateurs').select('nom').eq('entreprise_id', e.id).eq('role', 'patron').order('created_at').limit(1);
+      const { id, ...ent } = e;
+      out.push({ ...avecEssai(ent), patron_nom: p?.[0]?.nom || '', jours: Math.round((new Date(e.abonnement_fin) - new Date(auj)) / 864e5) });
+    }
+    return { rappels: out };
   },
 
   // ---------- Formulaire d'inscription (page publique /inscription) ----------
@@ -471,7 +494,8 @@ const actions = {
     if (!/^\d{4,6}$/.test(String(b.pin))) throw new Erreur('PIN du responsable : 4 à 6 chiffres.');
     const { data: e, error } = await sb.from('entreprises').insert({ code, nom: d.entreprise, devise: 'FC', modules: d.modules, whatsapp_patron: d.whatsapp || null, rapport: d.rapport,
       couleur: couleurOk(b.couleur) ? b.couleur : '#3b4fe4', couleur2: couleurOk(b.couleur2) ? b.couleur2 : '#5667e7',
-      ...champsPaiement(b), installation_payee: false, abonnement_actif: false }).select(CHAMPS_ADMIN).single();
+      ...champsPaiement({ ...b, frais_installation: 0 }), installation_payee: true, installation_payee_le: aujourdhui(),
+      abonnement_actif: true, abonnement_fin: ajouterJours(aujourdhui(), ESSAI_JOURS) }).select(CHAMPS_ADMIN).single();
     if (error) throw new Erreur(error.code === '23505' ? 'Ce code entreprise existe déjà.' : error.message);
     const { data: bqs } = await sb.from('boutiques').insert(d.boutiques.map(nom => ({ nom, entreprise_id: e.id }))).select('id,nom');
     const bq = nom => (bqs.find(x => x.nom.toLowerCase() === String(nom || '').toLowerCase()) || null)?.id || null;
@@ -489,9 +513,9 @@ const actions = {
       for (let i = 0; i < rows.length; i += 500) await sb.from('clients').insert(rows.slice(i, i + 500));
     }
     await sb.from('inscriptions').update({ statut: 'validee', entreprise_id: e.id }).eq('id', ins.id);
-    notifierN8n('nouveau_client', e, { modules: d.modules, boutiques: d.boutiques, frais_installation: e.frais_installation, installation_payee: false });
+    notifierN8n('nouveau_client', e, { modules: d.modules, boutiques: d.boutiques, essai_fin: e.abonnement_fin });
     const { id, ...ent } = e;
-    return { entreprise: { ...ent, patron_nom: d.responsable }, vendeurs: vendeurs.map(v => ({ nom: v.nom, boutique: v.boutique, pin: v.pin })),
+    return { entreprise: { ...avecEssai(ent), patron_nom: d.responsable }, vendeurs: vendeurs.map(v => ({ nom: v.nom, boutique: v.boutique, pin: v.pin })),
       resume: { boutiques: bqs.length, articles: d.articles.length, clientes: d.clientes.length } };
   },
 

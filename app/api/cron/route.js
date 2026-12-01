@@ -22,7 +22,13 @@ export async function GET(req) {
     if (e.abonnement_fin) {
       const jours = Math.round((new Date(e.abonnement_fin) - new Date(auj)) / 864e5);
       // Rappels à J-5, J-2 et le dernier jour (pas tous les soirs)
-      if ([5, 2, 0].includes(jours)) await notifierN8n('abonnement_bientot', e, { fin: e.abonnement_fin, jours_restants: jours, ...paiement });
+      const essai = Number(e.frais_installation) === 0 && e.installation_payee_le && Math.round((new Date(e.abonnement_fin) - new Date(e.installation_payee_le)) / 864e5) <= 7;
+      if ((essai ? [2, 0] : [5, 2, 0]).includes(jours)) {
+        await notifierN8n('abonnement_bientot', e, { fin: e.abonnement_fin, jours_restants: jours, essai, ...paiement });
+        const quand = jours === 0 ? "se termine aujourd'hui" : `se termine dans ${jours} jours`;
+        const t = `Bonjour,\n\nVotre ${essai ? 'essai gratuit' : 'abonnement'} My automation ${quand}.\n\nPour garder votre application active : ${paiement.montant} $ par mois.${paiement.lien_paiement ? `\nPayer ici : ${paiement.lien_paiement}` : ''}\n\nVos données restent en sécurité.\n\nMike, My automation · 083 17 10 181`;
+        await envoyerWhatsApp(e.whatsapp_patron, t);
+      }
     }
     if (!e.whatsapp_patron || !(e.modules || []).includes('stock')) continue;
     const periodes = [];

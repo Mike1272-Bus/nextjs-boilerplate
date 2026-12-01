@@ -26,11 +26,16 @@ function Couleurs({ c1, c2, onChange }) {
 
 // ---------- Messages WhatsApp prêts à envoyer (wa.me) ----------
 const wa = (tel, texte) => `https://wa.me/${String(tel || '').replace(/\D/g, '')}?text=${encodeURIComponent(texte)}`;
+const jourJ = n => { const d = new Date(Date.now() + 2 * 3600e3); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const dateFr = d => d ? new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 const MSG = {
   lienInstallation: (e, lien) => `Bonjour ${e.patron_nom || ''} 👋\n\nMerci de faire confiance à My automation 🙏\n\nVotre application ${e.nom} est prête à être activée.\n\n📄 Votre facture d'installation : ${e.frais_installation} $\n👉 ${lien}\n\nVous y trouverez les moyens de paiement (M-Pesa, Airtel Money, Orange Money…).\n\nDès que le paiement est confirmé, je vous envoie votre accès.\n\n— Mike, My automation`,
   formulaire: (url) => `Bonjour 👋\n\nMerci pour votre intérêt pour My automation 🙏\n\nPour recevoir votre application, laissez juste votre nom et votre WhatsApp (30 secondes) :\n👉 ${url}/inscription\n\n— Mike, My automation`,
   acces: (e, pin, url, recu, vendeurs = []) => `Paiement reçu ✅ Merci ${e.patron_nom || ''} !\n${recu ? `🧾 Votre reçu : ${recu}\n` : ''}\nVotre application ${e.nom} est activée 🎉\n\n📲 Lien : ${url}\n🏢 Code entreprise : ${e.code}\n👤 Nom : ${e.patron_nom || ''}\n🔐 PIN : ${pin || '[votre PIN]'}\n\n${vendeurs.length ? `👥 Codes de vos vendeurs :\n${vendeurs.map(v => `• ${v.nom} : PIN ${v.pin}`).join('\n')}\n\n` : ''}Astuce : ouvrez le lien dans Chrome, puis menu ⋮ → « Ajouter à l'écran d'accueil ».\n\nAbonnement : ${e.montant_mensuel} $/mois.\nProchain paiement le ${dateFr(e.abonnement_fin)}.\n\n— Mike, My automation`,
+  accesEssai: (e, pin, url, vendeurs = []) => `Bonjour ${e.patron_nom || ''} 👋\n\nBienvenue chez My automation 🙏\n\nVotre application ${e.nom} est prête. L'installation est offerte.\n\n🎁 Essai gratuit de 7 jours : du ${dateFr(e.essai_debut || e.installation_payee_le)} au ${dateFr(e.abonnement_fin)}.\nEnsuite : ${e.montant_mensuel} $ par mois.\n\n📲 Lien : ${url}\n🏢 Code entreprise : ${e.code}\n👤 Nom : ${e.patron_nom || ''}\n🔐 PIN : ${pin || '[votre PIN]'}\n\n${vendeurs.length ? `👥 Codes de vos vendeurs :\n${vendeurs.map(v => `• ${v.nom} : PIN ${v.pin}`).join('\n')}\n\n` : ''}Astuce : ouvrez le lien dans Chrome, puis menu ⋮ → « Ajouter à l'écran d'accueil ».\n\nJe vous préviens 2 jours avant la fin de l'essai.\n\n— Mike, My automation`,
+  rappel: (e, lien) => { const essai = e.essai ? 'essai gratuit' : 'abonnement';
+    const quand = e.jours > 1 ? `se termine dans ${e.jours} jours, le ${dateFr(e.abonnement_fin)}` : e.jours === 1 ? `se termine demain, le ${dateFr(e.abonnement_fin)}` : e.jours === 0 ? 'se termine aujourd\'hui' : `est terminé depuis le ${dateFr(e.abonnement_fin)}. Votre application est en pause`;
+    return `Bonjour ${e.patron_nom || ''} 👋\n\nVotre ${essai} My automation ${quand}.\n\nPour ${e.jours < 0 ? 'la réactiver' : 'garder votre application active'} : ${e.montant_mensuel} $ par mois.\n📄 Facture : ${lien}\n\nVos articles, ventes et clients restent en sécurité.\n\n— Mike, My automation`; },
   rappelMois: (e, lien) => `Bonjour ${e.patron_nom || ''} 👋\n\nVotre abonnement My automation se termine le ${dateFr(e.abonnement_fin)}.\n\nPour garder votre application active :\n📄 Facture : ${e.montant_mensuel} $\n👉 ${lien}\n\nVos données restent en sécurité.\n\n— Mike, My automation`,
   moisRecu: (e, recu) => `Paiement reçu ✅ Merci ${e.patron_nom || ''} !\n\nVotre abonnement My automation est prolongé jusqu'au ${dateFr(e.abonnement_fin)}.\n${recu ? `🧾 Votre reçu : ${recu}\n` : ''}\nBonnes ventes 💪\n\n— Mike, My automation`
 };
@@ -54,7 +59,7 @@ const VIDE = { code: '', couleur: '#3b4fe4', couleur2: '#5667e7', abonnement_act
 export default function Admin() {
   const [cle, setCle] = useState('');
   const [f, setF] = useState({ code: '', nom: '', patron_nom: '', patron_pin: '', whatsapp: '', boutiques: 'Boutique 1', modules: ['stock', 'arrivage'], couleur: '#3b4fe4', couleur2: '#5667e7', abonnement_fin: '',
-    frais_installation: 15, montant_mensuel: 10, lien_paiement_installation: '', lien_paiement_mensuel: '', installation_payee: false, devise: 'FC' });
+    frais_installation: 0, montant_mensuel: 10, lien_paiement_installation: '', lien_paiement_mensuel: '', installation_payee: true, essai: true, devise: 'FC' });
   const [m, setM] = useState(VIDE);
   const [ent, setEnt] = useState(null);        // client chargé (suivi du paiement)
   const [pin, setPin] = useState('');          // PIN à envoyer avec l'accès
@@ -63,6 +68,10 @@ export default function Admin() {
   const [recu, setRecu] = useState('');         // lien du reçu après paiement
   const [pp, setPp] = useState({ nom: '', mpesa: '', airtel: '', orange: '', mtn: '', fondeka_install_10: '', fondeka_install_15: '', fondeka_install_20: '', fondeka_mensuel: '' }); const [msgP, setMsgP] = useState('');
   const [aVerifier, setAVerifier] = useState(null);
+  const [rappels, setRappels] = useState(null);
+  const chargerRappels = async () => { const j = await post('admin_rappels', { admin_key: cle }); if (!j.ok) return setMsg2('❌ ' + j.erreur); setRappels(j.rappels); };
+  const factureRappel = async x => { const j = await post('admin_facture_creer', { code: x.code, type: 'mensuel', admin_key: cle }); if (!j.ok) return alert(j.erreur);
+    setRappels(rs => rs.map(r => r.code === x.code ? { ...r, facture: j.facture_id } : r)); };
   const [inscr, setInscr] = useState(null);     // inscriptions reçues par le formulaire
   const [choix, setChoix] = useState({});       // { [id]: { code, pin, frais } }
   const [vendeursPins, setVendeursPins] = useState([]);
@@ -97,13 +106,13 @@ export default function Admin() {
   };
   const validerInscr = async x => {
     const c = choix[x.id]; setMsg('…');
-    const j = await post('admin_inscription_valider', { id: x.id, code: c.code, pin: c.pin, frais_installation: c.frais, montant_mensuel: 10, admin_key: cle });
+    const j = await post('admin_inscription_valider', { id: x.id, code: c.code, pin: c.pin, frais_installation: 0, montant_mensuel: 10, admin_key: cle });
     if (!j.ok) return setMsg('❌ ' + j.erreur);
     setInscr(inscr.filter(y => y.id !== x.id));
     setPin(c.pin); setVendeursPins(j.vendeurs); setEnvoi(null); setFactures({}); setRecu('');
     afficher(j.entreprise); setM(mm => ({ ...mm, code: j.entreprise.code }));
     setMsg(`✅ ${j.entreprise.nom} créé : ${j.resume.boutiques} boutique(s), ${j.resume.articles} article(s), ${j.resume.clientes} cliente(s). Code ${j.entreprise.code} · PIN ${c.pin}`);
-    setMsg2('Étape suivante : crée la facture d\'installation 👇');
+    setMsg2(`🎁 Essai gratuit jusqu'au ${dateFr(j.entreprise.abonnement_fin)}. Envoie l'accès ci-dessous 👇`);
   };
   const refuserInscr = async x => {
     if (!confirm('Supprimer cette inscription de la liste ?')) return;
@@ -127,7 +136,7 @@ export default function Admin() {
     if (!j.ok) return setMsg('❌ ' + j.erreur);
     setMsg(`✅ Entreprise créée. Code : ${j.code} · Responsable : ${f.patron_nom} · PIN : ${f.patron_pin}`);
     setPin(f.patron_pin); setEnvoi(null); setFactures({}); setRecu(''); afficher(j.entreprise);
-    setMsg2(j.entreprise.installation_payee ? 'Installation déjà payée : envoie l\'accès ci-dessous.' : 'Étape suivante : envoie le lien de paiement ci-dessous 👇');
+    setMsg2(`🎁 Essai gratuit jusqu'au ${dateFr(j.entreprise.abonnement_fin)}. Envoie l'accès ci-dessous 👇`);
   };
   const charger = async (codeForce) => {
     const code = typeof codeForce === 'string' ? codeForce : m.code;
@@ -153,7 +162,7 @@ export default function Admin() {
     setMsg2(type === 'installation' ? `✅ App activée jusqu'au ${j.entreprise.abonnement_fin}. Envoie l'accès 👇` : `✅ Prolongé jusqu'au ${j.entreprise.abonnement_fin}. Envoie la confirmation 👇`);
   };
 
-  const statut = ent && (!ent.installation_payee ? { t: '⏳ Installation non payée – app bloquée', c: '#b45309' }
+  const statut = ent && (ent.essai && ent.abonnement_fin >= jourJ(0) ? { t: `🎁 Essai gratuit du ${dateFr(ent.essai_debut)} au ${dateFr(ent.abonnement_fin)}`, c: '#0f7341' } : !ent.installation_payee ? { t: '⏳ Installation non payée – app bloquée', c: '#b45309' }
     : ent.abonnement_actif && (!ent.abonnement_fin || ent.abonnement_fin >= new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10))
       ? { t: `✅ Actif${ent.abonnement_fin ? ' jusqu\'au ' + dateFr(ent.abonnement_fin) : ''}`, c: '#16a34a' } : { t: '⏸️ Abonnement expiré / suspendu', c: '#dc2626' });
 
@@ -176,13 +185,24 @@ export default function Admin() {
             Rapport : {d.rapport === 'les_deux' ? 'soir + semaine' : d.rapport}
             <label>Code de connexion</label><input value={c.code || ''} onChange={setC('code')} />
             <label>PIN du responsable</label><input value={c.pin || ''} onChange={setC('pin')} inputMode="numeric" maxLength={6} />
-            <label>Frais d'installation</label>
-            <div className="chips">{[10, 15, 20].map(n => <button type="button" key={n} className={Number(c.frais) === n ? 'on' : ''} onClick={() => setC('frais')(n)}>{n} $</button>)}</div>
-            <button type="button" className="btn" style={{ marginTop: 10 }} onClick={() => validerInscr(x)}>✅ Créer ce client</button>
+            <p style={{ marginTop: 10, color: '#0f7341', fontWeight: 700 }}>🎁 Installation offerte · essai gratuit du {dateFr(jourJ(0))} au {dateFr(jourJ(7))}</p>
+            <button type="button" className="btn" style={{ marginTop: 10 }} onClick={() => validerInscr(x)}>✅ Créer ce client (essai 7 jours)</button>
             <button type="button" className="btn rouge petit" style={{ marginTop: 8 }} onClick={() => refuserInscr(x)}>Retirer</button>
           </div>); }))}
         {inscr && msg && <p style={{ marginTop: 10, fontWeight: 700 }}>{msg}</p>}
         {vendeursPins.length > 0 && <p style={{ marginTop: 10 }}>👥 PIN vendeurs (envoyés avec l'accès) : {vendeursPins.map(v => `${v.nom} ${v.pin}`).join(' · ')}</p>}
+      </div>
+
+      <div className="card">
+        <h2 style={{ marginBottom: 6 }}>🔔 Rappels de paiement</h2>
+        <p>Essais et abonnements qui se terminent dans 2 jours ou moins, ou déjà terminés.</p>
+        <button type="button" className="btn sec" style={{ marginTop: 8 }} onClick={chargerRappels}>Voir les rappels à envoyer</button>
+        {rappels && (rappels.length === 0 ? <p style={{ marginTop: 10 }}>Aucun rappel à envoyer 👌</p> : rappels.map(x => (
+          <div key={x.code} style={{ marginTop: 10, padding: 12, borderRadius: 12, background: x.jours < 0 ? '#fde8e8' : x.jours === 0 ? '#fdeee0' : '#f3f6fb' }}>
+            <b>{x.nom}</b> · {x.essai ? '🎁 Essai' : 'Abonnement'} · {x.jours > 0 ? `fin dans ${x.jours} j` : x.jours === 0 ? 'fin aujourd\'hui' : `terminé depuis ${-x.jours} j`} ({dateFr(x.abonnement_fin)})
+            {!x.facture ? <button type="button" className="btn petit" style={{ marginTop: 8 }} onClick={() => factureRappel(x)}>📄 Préparer la facture du mois ({x.montant_mensuel} $)</button>
+              : <Envoyer tel={x.whatsapp_patron} texte={MSG.rappel(x, lienF(x.facture))}>📤 Envoyer le rappel sur WhatsApp</Envoyer>}
+          </div>)))}
       </div>
 
       <div className="card">
@@ -207,9 +227,10 @@ export default function Admin() {
         <label>Modules</label><div className="chips">{[['stock', 'Gestion du stock'], ['arrivage', 'Nouvel arrivage']].map(([k, l]) => <button type="button" key={k} className={f.modules.includes(k) ? 'on' : ''} onClick={() => tog(k)}>{l}</button>)}</div>
         <label>Monnaie des articles</label>
         <div className="chips">{[['FC', 'Franc congolais (FC)'], ['$', 'Dollar ($)']].map(([k, l]) => <button type="button" key={k} className={f.devise === k ? 'on' : ''} onClick={() => setF({ ...f, devise: k })}>{l}</button>)}</div>
-        <Paiement v={f} set={x => setF({ ...f, ...x })} />
-        <label>Installation</label>
-        <div className="chips">{[[false, '⏳ Pas encore payée'], [true, '✅ Déjà payée']].map(([v, l]) => <button type="button" key={l} className={f.installation_payee === v ? 'on' : ''} onClick={() => setF({ ...f, installation_payee: v })}>{l}</button>)}</div>
+        <div style={{ marginTop: 14, padding: 12, borderRadius: 12, background: '#e4f5ec', color: '#0f7341', fontWeight: 700 }}>
+          🎁 Installation offerte · Essai gratuit de 7 jours<br />Du {dateFr(jourJ(0))} au {dateFr(jourJ(7))}, puis {f.montant_mensuel || 10} $ par mois</div>
+        <label>Abonnement mensuel après l'essai ($)</label><input value={f.montant_mensuel} onChange={set('montant_mensuel')} inputMode="decimal" />
+        <label>Lien Fondeka – abonnement mensuel (facultatif)</label><input value={f.lien_paiement_mensuel} onChange={set('lien_paiement_mensuel')} placeholder="https://…" inputMode="url" />
         <Couleurs c1={f.couleur} c2={f.couleur2} onChange={(a, b) => setF({ ...f, couleur: a, couleur2: b })} />
         <div style={{ height: 14 }} /><button className="btn">Créer l'entreprise</button>
         {msg && <p style={{ marginTop: 12, fontWeight: 700 }}>{msg}</p>}
@@ -233,12 +254,13 @@ export default function Admin() {
             <button type="button" className="btn" style={{ marginTop: 10 }} onClick={() => paiement('installation')}>✅ Paiement installation reçu → activer l'app</button>
           </>}
 
-          {(envoi === 'installation' || (ent.installation_payee && envoi !== 'mensuel')) && <Envoyer tel={ent.whatsapp_patron} texte={MSG.acces(ent, pin, url, envoi === 'installation' ? recu : '', vendeursPins)}>📤 Envoyer l'accès à l'app</Envoyer>}
+          {(envoi === 'installation' || (ent.installation_payee && envoi !== 'mensuel')) && <Envoyer tel={ent.whatsapp_patron} texte={ent.essai ? MSG.accesEssai(ent, pin, url, vendeursPins) : MSG.acces(ent, pin, url, envoi === 'installation' ? recu : '', vendeursPins)}>📤 Envoyer l'accès à l'app{ent.essai ? ' (essai 7 jours)' : ''}</Envoyer>}
+          {ent.essai && <><label>PIN à mettre dans le message (vide = « [votre PIN] »)</label><input value={pin} onChange={e => setPin(e.target.value)} inputMode="numeric" maxLength={6} /></>}
 
           {ent.installation_payee && <>
             {!factures.mensuel ? <button type="button" className="btn sec" style={{ marginTop: 10 }} onClick={() => creerFacture('mensuel')}>📄 Créer la facture du mois ({ent.montant_mensuel} $)</button>
               : <Envoyer tel={ent.whatsapp_patron} texte={MSG.rappelMois(ent, lienF(factures.mensuel))}>📤 Envoyer la facture du mois</Envoyer>}
-            <button type="button" className="btn" style={{ marginTop: 10 }} onClick={() => paiement('mensuel')}>✅ Mois payé → +30 jours</button>
+            <button type="button" className="btn" style={{ marginTop: 10 }} onClick={() => paiement('mensuel')}>✅ Mois payé → +30 jours{ent.essai ? ' après l\'essai' : ''}</button>
             {envoi === 'mensuel' && <Envoyer tel={ent.whatsapp_patron} texte={MSG.moisRecu(ent, recu)}>📤 Envoyer la confirmation</Envoyer>}
           </>}
           {!ent.whatsapp_patron && <p style={{ marginTop: 8 }}>⚠️ Pas de WhatsApp enregistré : WhatsApp te demandera de choisir le contact.</p>}
