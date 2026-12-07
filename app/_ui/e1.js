@@ -19,7 +19,7 @@ function Login({ onOk }) {
     <div className="login">
       <div className="haut">
         <div className="marque"><div className="logo img"><img src="/logo.png" alt="" /></div>My automation</div>
-        <Boutique />
+        <img className="illus-img" src="/illus-connexion.webp" alt="" width="640" height="601" />
         <h1>Votre boutique, dans votre poche</h1>
         <p>Ventes, stock et clients, à jour à chaque vente.</p>
       </div>
@@ -99,8 +99,8 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle }) {
           <button key={id} className={fort ? 'fort' : ''} onClick={() => ouvrir(id)}><span className="cercle"><Icone n={ic} t={24} /></span>{l}</button>)}
       </nav>
       <CaisseBandeau sup={sup} ouvrir={ouvrirControle} />
-      {bandeau && <div className="card" style={{ background: reste <= 2 ? 'var(--orange-f)' : 'var(--vert-f)', boxShadow: 'none' }}>
-        <b style={{ display: 'block', color: reste <= 2 ? 'var(--orange)' : 'var(--vert)' }}>{me.entreprise.essai ? 'Essai gratuit' : 'Abonnement'} : {reste > 1 ? `encore ${reste} jours` : reste === 1 ? 'dernier jour demain' : 'dernier jour aujourd\'hui'} (jusqu'au {finFr})</b>
+      {bandeau && <div className="card" style={{ background: reste <= 2 ? 'var(--orange-f)' : 'var(--citron-f)', boxShadow: 'none' }}>
+        <b style={{ display: 'block', color: reste <= 2 ? 'var(--orange)' : 'var(--citron-t)' }}>{me.entreprise.essai ? 'Essai gratuit' : 'Abonnement'} : {reste > 1 ? `encore ${reste} jours` : reste === 1 ? 'dernier jour demain' : 'dernier jour aujourd\'hui'} (jusqu'au {finFr})</b>
         <span className="muted">Ensuite : {me.entreprise.montant_mensuel} $ par mois pour garder l'application active. Vos données restent en sécurité.</span>
         {p && reste <= 3 && <a className="btn petit" style={{ marginTop: 10 }} href={`https://wa.me/243831710181?text=${encodeURIComponent(`Bonjour Mike, je veux continuer My automation pour ${me.entreprise.nom} (${me.entreprise.montant_mensuel} $ par mois).`)}`} target="_blank" rel="noreferrer">Continuer : payer sur WhatsApp</a>}
       </div>}
