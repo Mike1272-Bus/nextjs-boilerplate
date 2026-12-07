@@ -1,4 +1,5 @@
 'use client';
+import { LogoBoutique } from './profil';
 import { useEffect, useState, useCallback } from 'react';
 import { api, money, RAYONS, appliquerCouleurs, Bar, useArticles, ChoixBoutique, boutiqueDefaut, Vide } from './base';
 import { Cartons } from './illus';
@@ -73,7 +74,7 @@ function Rapport({ me, notif, retour }) {
     <div className="page">
       <div className="tabs noprint"><button className={periode === 'jour' ? 'on' : ''} onClick={() => setPeriode('jour')}>Aujourd'hui</button><button className={periode === 'semaine' ? 'on' : ''} onClick={() => setPeriode('semaine')}>7 derniers jours</button></div>
       {!r ? <p className="empty">Chargement…</p> : <>
-        <div className="card"><p className="muted">{me.entreprise.nom} · ventes {periode === 'jour' ? 'du jour' : 'des 7 derniers jours'}</p><p className="big">{money(r.total, d)}</p>{best && best.total > 0 && <p className="muted">Meilleure boutique : <b>{best.nom}</b></p>}</div>
+        <div className="card"><div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}><LogoBoutique me={me} t={40} /><b>{me.entreprise.nom}</b></div><p className="muted">Ventes {periode === 'jour' ? 'du jour' : 'des 7 derniers jours'}</p><p className="big">{money(r.total, d)}</p>{best && best.total > 0 && <p className="muted">Meilleure boutique : <b>{best.nom}</b></p>}</div>
         <div className="card"><h2>Par boutique</h2><div className="list">{r.parBoutique.map(b => <div key={b.id} className="item"><div className="t"><b>{b.nom}</b><small>{b.nb} article(s) vendu(s)</small><span className="jauge"><i style={{ width: `${r.total ? Math.max(3, b.total / Math.max(...r.parBoutique.map(x => x.total)) * 100) : 3}%` }} /></span></div><div className="qte">{money(b.total, d)}</div></div>)}</div></div>
         {r.meilleurs.length > 0 && <div className="card"><h2>Les plus vendus</h2><div className="list">{r.meilleurs.map(m => <div key={m.nom} className="item"><div className="t"><b>{m.nom}</b></div><div className="qte">{m.quantite}</div></div>)}</div></div>}
         <div className="card"><h2>À commander</h2>{r.bas.length ? <div className="list">{r.bas.map((b, i) => <div key={i} className="item"><div className="t"><b>{b.article}</b><small>{b.boutique}</small></div><div className="qte bas">{b.quantite}</div></div>)}</div> : <p className="muted">Aucune rupture.</p>}</div>

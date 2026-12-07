@@ -9,6 +9,7 @@ import { Articles, Rapport, Historique } from './_ui/e2';
 import { Clients, Arrivage, Parametres } from './_ui/e3';
 import { Animations, Ecran, Notification } from './_ui/anim';
 import { useSupervision, ControleSupervision } from './_ui/supervision';
+import { LogoBoutique } from './_ui/profil';
 export default function App() {
   const [me, setMe] = useState(null);
   const [etat, setEtat] = useState('chargement');
@@ -56,7 +57,7 @@ export default function App() {
       </Ecran>
       <Onglets me={me} vue={vue} ouvrir={v => v === vue ? null : v === 'accueil' ? retour() : ouvrir(v)} plus={() => setPlus(true)} />
       <Feuille onClose={() => setPlus(false)}>{plus && <>
-        <h2>Plus</h2><p className="muted">{me.entreprise.nom} · {me.user.nom}</p><div style={{ height: 8 }} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><LogoBoutique me={me} t={46} /><div><h2>Plus</h2><p className="muted">{me.entreprise.nom} · {me.user.nom}</p></div></div><div style={{ height: 8 }} />
         <div className="liste" style={{ boxShadow: 'none', padding: 0 }}>{raccourcis(me).map(([id, ic, ti, s, ton]) => <Raccourci key={id} ic={ic} titre={ti} s={s} ton={ton} onClick={() => { setPlus(false); ouvrir(id); }} />)}</div>
         <div style={{ height: 12 }} /><button className="btn rouge" onClick={async () => { setPlus(false); await api('logout'); setEtat('login'); }}><Icone n="sortir" t={18} />Se déconnecter</button>
       </>}</Feuille>

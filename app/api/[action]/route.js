@@ -32,6 +32,14 @@ const erreurBase = (error, prefixe = '') => {
   if (/CAISSE_VERROUILLEE/.test(error.message)) return new Erreur(MSG_VERROU, 423);
   return new Erreur(prefixe + error.message.replace(/^.*?:\s*/, ''));
 };
+const imageValide = v => {
+  if (v === null || v === undefined || v === '') return null;
+  const t = String(v);
+  if (!/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(t)) throw new Erreur('Image non reconnue. Choisissez une photo.');
+  if (t.length > 150000) throw new Erreur('Image trop lourde. Choisissez une autre photo.');
+  return t;
+};
+const colonneManquante = error => /photo|logo|column/i.test(error.message) ? new Erreur('Mise à jour de la base nécessaire : contactez My automation.', 409) : erreurBase(error);
 const patron = u => { if (u.role !== 'patron') throw new Erreur('Réservé au responsable.', 403); };
 const txt = (v, max = 200) => String(v ?? '').trim().slice(0, max);
 const num = v => (v === '' || v === null || v === undefined || isNaN(Number(v))) ? null : Number(v);
@@ -88,9 +96,10 @@ const actions = {
   async me(sb) {
     const { u, e } = await session(sb);
     const { data: boutiques } = await sb.from('boutiques').select('id,nom').eq('entreprise_id', e.id).eq('actif', true).order('created_at');
-    return { user: { id: u.id, nom: u.nom, role: u.role, boutique_id: u.boutique_id },
+    const { data: ph } = await sb.from('utilisateurs').select('photo').eq('id', u.id).maybeSingle();
+    return { user: { id: u.id, nom: u.nom, role: u.role, boutique_id: u.boutique_id, photo: ph?.photo || null },
       entreprise: { nom: e.nom, modules: e.modules, devise: e.devise, whatsapp_patron: e.whatsapp_patron, rapport: e.rapport,
-        couleur: e.couleur, couleur2: e.couleur2, abonnement_fin: e.abonnement_fin, essai: enEssai(e), montant_mensuel: e.montant_mensuel ?? 10, debut_journee: heureDebut(e) },
+        couleur: e.couleur, couleur2: e.couleur2, logo: e.logo || null, abonnement_fin: e.abonnement_fin, essai: enEssai(e), montant_mensuel: e.montant_mensuel ?? 10, debut_journee: heureDebut(e) },
       boutiques, whatsapp: whatsappActif() };
   },
 
@@ -289,9 +298,25 @@ const actions = {
   },
   async equipe(sb) {
     const { u, e } = await session(sb); patron(u);
-    let { data, error } = await sb.from('utilisateurs').select('id,nom,role,boutique_id,pin_supervision_hash').eq('entreprise_id', e.id).eq('actif', true).order('created_at');
+    let { data, error } = await sb.from('utilisateurs').select('id,nom,role,boutique_id,pin_supervision_hash,photo').eq('entreprise_id', e.id).eq('actif', true).order('created_at');
+    if (error) ({ data, error } = await sb.from('utilisateurs').select('id,nom,role,boutique_id,pin_supervision_hash').eq('entreprise_id', e.id).eq('actif', true).order('created_at'));
     if (error) ({ data } = await sb.from('utilisateurs').select('id,nom,role,boutique_id').eq('entreprise_id', e.id).eq('actif', true).order('created_at'));
     return { equipe: (data || []).map(({ pin_supervision_hash, ...x }) => ({ ...x, superviseur: !!pin_supervision_hash })) };
+  },
+  // ---------- Photo de profil (chacun la sienne) et logo de la boutique (responsable) ----------
+  async photo_save(sb, b) {
+    const { u } = await session(sb);
+    const photo = imageValide(b.photo);
+    const { error } = await sb.from('utilisateurs').update({ photo }).eq('id', u.id);
+    if (error) throw colonneManquante(error);
+    return { photo };
+  },
+  async logo_save(sb, b) {
+    const { u, e } = await session(sb); patron(u);
+    const logo = imageValide(b.logo);
+    const { error } = await sb.from('entreprises').update({ logo }).eq('id', e.id);
+    if (error) throw colonneManquante(error);
+    return { logo };
   },
   async utilisateur_save(sb, b) {
     const { u, e } = await session(sb); patron(u);

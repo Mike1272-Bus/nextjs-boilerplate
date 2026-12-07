@@ -1,4 +1,5 @@
 'use client';
+import { Avatar } from './profil';
 import { useEffect, useState, useCallback } from 'react';
 import { api, money, RAYONS, appliquerCouleurs, Bar, useArticles, ChoixBoutique, boutiqueDefaut, Cherche, Vide } from './base';
 import { Personnes, Annonce } from './illus';
@@ -95,7 +96,7 @@ function Parametres({ me, notif, retour, recharger, rechargerSup }) {
       <ParametresSupervision notif={notif} recharger={rechargerSup} />
       <div className="card"><h2>Boutiques</h2><div className="list">{me.boutiques.map(x => <button key={x.id} className="item" onClick={() => setB(x)}><div className="t"><b>{x.nom}</b></div><Icone n="chevron" t={18} className="chev" /></button>)}</div>
         <div style={{ height: 8 }} /><button className="btn sec" onClick={() => setB({ nom: '' })}>+ Ajouter une boutique</button></div>
-      <div className="card"><h2>Équipe</h2><div className="list">{eq.map(x => <button key={x.id} className="item" onClick={() => setU({ ...x, pin: '' })}><div className="t"><b>{x.nom}</b><small>{x.role === 'patron' ? 'Responsable' : 'Vendeur'} · {nomB(x.boutique_id)}</small></div><Icone n="chevron" t={18} className="chev" /></button>)}</div>
+      <div className="card"><h2>Équipe</h2><div className="list">{eq.map(x => <button key={x.id} className="item" onClick={() => setU({ ...x, pin: '' })}><Avatar nom={x.nom} photo={x.photo} t={42} /><div className="t"><b>{x.nom}</b><small>{x.role === 'patron' ? 'Responsable' : 'Vendeur'} · {nomB(x.boutique_id)}</small></div><Icone n="chevron" t={18} className="chev" /></button>)}</div>
         <div style={{ height: 8 }} /><button className="btn sec" onClick={() => setU({ nom: '', role: 'vendeur', boutique_id: me.boutiques[0]?.id || '', pin: '' })}>+ Ajouter un vendeur</button></div>
     </div>
     <Feuille onClose={() => setU(null)}>{u && <>

@@ -1,0 +1,18 @@
+import { entreprise, client, t, SQL, sfx, bilan } from './tests.mjs';
+const A = await entreprise('PH' + sfx, 'Boutique Photo');
+const img = 'data:image/webp;base64,' + 'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
+const r1 = await A.p('photo_save', { photo: img });
+t('photo enregistrée', r1.photo === img);
+const me = await A.p('me'); t('me renvoie la photo', me.user.photo === img);
+const r2 = await A.p('logo_save', { logo: img }); const me2 = await A.p('me'); t('logo visible dans me', me2.entreprise.logo === img);
+let e = await A.p('photo_save', { photo: 'javascript:alert(1)' }); t('image invalide refusée', e._status === 500 || /Image non reconnue/.test(e.erreur), JSON.stringify(e));
+e = await A.p('photo_save', { photo: 'data:image/png;base64,' + 'A'.repeat(160000) }); t('image trop lourde refusée', /trop lourde/.test(e.erreur), JSON.stringify(e));
+await A.p('utilisateur_save', { nom: 'Vend', role: 'vendeur', pin: '4444', boutique_id: A.bq });
+const v = client(); await v('login', { code: A.code, nom: 'Vend', pin: '4444' });
+e = await v('logo_save', { logo: img }); t('vendeur ne peut pas changer le logo', e._status === 403, JSON.stringify(e));
+await v('photo_save', { photo: img }); const eq = await A.p('equipe');
+t('équipe : photo du vendeur', eq.equipe.find(x => x.nom === 'Vend')?.photo === img);
+t('équipe : pas de hash PIN', !JSON.stringify(eq).includes('pin_hash'));
+const vme = await v('me'); t('vendeur voit le logo de la boutique', vme.entreprise.logo === img);
+await A.p('photo_save', { photo: null }); t('photo retirée', (await A.p('me')).user.photo === null);
+process.exit(bilan());

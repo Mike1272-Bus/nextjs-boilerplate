@@ -5,6 +5,7 @@ import { Feuille, Compteur, Barres, m } from './anim';
 import { Icone } from './icones';
 import { Boutique, Caisse, Cartons, Annonce } from './illus';
 import { CaisseBandeau } from './supervision';
+import { Avatar, FeuilleProfil } from './profil';
 
 function Login({ onOk }) {
   const [f, setF] = useState({ code: '', nom: '', pin: '' });
@@ -54,7 +55,8 @@ function raccourcis(me) {
   return r;
 }
 
-function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle }) {
+function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger }) {
+  const [profil, setProfil] = useState(false);
   const p = me.user.role === 'patron', md = me.entreprise.modules || [], d = me.entreprise.devise;
   const [t, setT] = useState(null);
   useEffect(() => { if (md.includes('stock')) api('tableau').then(setT).catch(e => notif(e.message, 1)); }, []);
@@ -72,7 +74,7 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle }) {
   return (<>
     <header className="bande">
       <div className="entete">
-        <div className="avatar" aria-hidden="true">{ini}</div>
+        <button className="avatar-btn" onClick={() => setProfil(true)} aria-label="Mon profil et ma photo"><Avatar nom={me.user.nom} photo={me.user.photo} />{!me.user.photo && <span className="avatar-plus"><Icone n="plus" t={12} /></span>}</button>
         <div className="qui"><small>{salut}, {me.user.nom}</small><b>{me.entreprise.nom}</b></div>
         <button className="rond" onClick={onLogout} aria-label="Se déconnecter"><Icone n="sortir" t={21} /></button>
       </div>
@@ -115,6 +117,7 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle }) {
       <div className="titre-section"><h2>Raccourcis</h2></div>
       <div className="liste">{raccourcis(me).map(([id, ic, ti, s, ton]) => <Raccourci key={id} ic={ic} titre={ti} s={s} ton={ton} onClick={() => ouvrir(id)} />)}</div>
     </div>
+    <FeuilleProfil me={me} ouvert={profil} fermer={() => setProfil(false)} notif={notif} recharger={recharger} />
   </>);
 }
 

@@ -244,3 +244,14 @@ input::placeholder,textarea::placeholder{color:#8f94a0}
 .login>.corps .card{padding-top:16px}
 .item button.qte{min-width:44px;height:44px;border-radius:999px;font-size:18px}
 .item button.qte:not(.bas):not(.zero){background:var(--noir);color:#fff}
+/* Profil : photo et logo */
+.avatar-btn{position:relative;border:0;background:none;padding:0;border-radius:50%;flex:none}
+.avatar-btn .avatar{overflow:hidden}
+.avatar-plus{position:absolute;right:-2px;bottom:-2px;width:20px;height:20px;border-radius:50%;background:var(--citron);color:var(--sur-citron);display:grid;place-items:center;box-shadow:0 0 0 2px var(--fond)}
+.item .avatar{box-shadow:none;overflow:hidden}
+.choix-image{display:flex;gap:14px;align-items:flex-start;padding:14px;border-radius:var(--r-m);background:var(--fond);margin-bottom:10px}
+.choix-image .apercu{width:76px;height:76px;border-radius:20px;background:#fff;display:grid;place-items:center;overflow:hidden;flex:none;color:var(--gris)}
+.choix-image .apercu.rond{border-radius:50%}
+.choix-image .apercu img{width:100%;height:100%;object-fit:cover;display:block}
+.choix-image .t{flex:1;min-width:0}.choix-image .t b{display:block;font-size:16px;font-weight:700}.choix-image .t small{display:block;color:var(--gris);font-size:13px}
+.choix-image .row .btn{min-height:42px}
