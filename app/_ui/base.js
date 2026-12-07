@@ -4,6 +4,7 @@ import { Icone } from './icones';
 async function api(action, body = {}) {
   const r = await fetch('/api/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({ ok: false, erreur: 'Pas de connexion internet.' }));
+  if (r.status === 423 && typeof window !== 'undefined') window.dispatchEvent(new Event('caisse-verrouillee'));
   if (!j.ok) { const e = new Error(j.erreur || 'Erreur'); e.status = r.status; e.couleurs = j.couleurs; throw e; }
   return j;
 }

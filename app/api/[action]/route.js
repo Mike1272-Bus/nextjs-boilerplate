@@ -24,6 +24,14 @@ async function session(sb) {
   }
   return { u, e };
 }
+// ---------- Contrôle de supervision : seules les opérations de caisse sont verrouillées ----------
+const caisseOuverte = e => !e.supervision_active || !e.supervision_echeance || Date.now() < new Date(e.supervision_echeance).getTime();
+const MSG_VERROU = 'Caisse verrouillée : le superviseur doit valider sa présence pour reprendre les ventes.';
+const verrouCaisse = e => { if (!caisseOuverte(e)) throw new Erreur(MSG_VERROU, 423); };
+const erreurBase = (error, prefixe = '') => {
+  if (/CAISSE_VERROUILLEE/.test(error.message)) return new Erreur(MSG_VERROU, 423);
+  return new Erreur(prefixe + error.message.replace(/^.*?:\s*/, ''));
+};
 const patron = u => { if (u.role !== 'patron') throw new Erreur('Réservé au responsable.', 403); };
 const txt = (v, max = 200) => String(v ?? '').trim().slice(0, max);
 const num = v => (v === '' || v === null || v === undefined || isNaN(Number(v))) ? null : Number(v);
@@ -119,10 +127,13 @@ const actions = {
       sb.from('boutiques').select('id').eq('entreprise_id', e.id).eq('actif', true)
     ]);
     const ids = (boutiques || []).map(x => x.id);
-    const { data: stocks } = ids.length ? await sb.from('stocks').select('article_id,boutique_id,quantite').in('boutique_id', ids) : { data: [] };
-    const st = {};
-    (stocks || []).forEach(s => { (st[s.article_id] ||= {})[s.boutique_id] = s.quantite; });
-    return { articles: (articles || []).map(a => ({ ...a, stock: st[a.id] || {} })) };
+    const { data: stocks } = ids.length ? await sb.from('stocks').select('article_id,boutique_id,quantite,renouv_actif,renouv_cible,renouv_heure').in('boutique_id', ids) : { data: [] };
+    const st = {}, rn = {};
+    (stocks || []).forEach(s => {
+      (st[s.article_id] ||= {})[s.boutique_id] = s.quantite;
+      if (s.renouv_actif || s.renouv_cible !== null) (rn[s.article_id] ||= {})[s.boutique_id] = { actif: s.renouv_actif, cible: s.renouv_cible, heure: String(s.renouv_heure || '08:00').slice(0, 5) };
+    });
+    return { articles: (articles || []).map(a => ({ ...a, stock: st[a.id] || {}, renouv: rn[a.id] || {} })) };
   },
   async article_save(sb, b) {
     const { u, e } = await session(sb); patron(u);
@@ -148,12 +159,13 @@ const actions = {
   async mouvement(sb, b) {
     const { u, e } = await session(sb);
     const type = b.type === 'reception' ? 'reception' : 'vente';
+    if (type === 'vente') verrouCaisse(e);
     const bq = await boutiqueAutorisee(sb, u, e, b.boutique_id);
     const qte = Math.round(Number(b.quantite));
     const { data, error } = await sb.rpc('enregistrer_mouvement', {
       p_entreprise: e.id, p_boutique: bq.id, p_article: b.article_id, p_utilisateur: u.id, p_type: type, p_quantite: qte
     });
-    if (error) throw new Erreur(error.message.replace(/^.*?:\s*/, ''));
+    if (error) throw erreurBase(error);
     const r = data[0];
     const { data: art } = await sb.from('articles').select('nom').eq('id', b.article_id).single();
     notifierN8n(type, e, { boutique: bq.nom, vendeur: u.nom, article: art?.nom, quantite: qte,
@@ -171,6 +183,7 @@ const actions = {
   async panier(sb, b) {
     const { u, e } = await session(sb);
     const type = b.type === 'reception' ? 'reception' : 'vente';
+    if (type === 'vente') verrouCaisse(e);
     const bq = await boutiqueAutorisee(sb, u, e, b.boutique_id);
     const lignes = (Array.isArray(b.lignes) ? b.lignes : []).map(l => ({ article_id: l.article_id, quantite: Math.round(Number(l.quantite)) }))
       .filter(l => l.article_id && l.quantite > 0).slice(0, 50);
@@ -192,7 +205,7 @@ const actions = {
     let total = 0, nb = 0; const alertes = [], detail = [];
     for (const id of ids) {
       const { data, error } = await sb.rpc('enregistrer_mouvement', { p_entreprise: e.id, p_boutique: bq.id, p_article: id, p_utilisateur: u.id, p_type: type, p_quantite: besoin[id] });
-      if (error) throw new Erreur(`${am[id].nom} : ${error.message.replace(/^.*?:\s*/, '')}${detail.length ? ' (les articles précédents sont enregistrés)' : ''}`);
+      if (error) { if (/CAISSE_VERROUILLEE/.test(error.message)) throw erreurBase(error); throw new Erreur(`${am[id].nom} : ${error.message.replace(/^.*?:\s*/, '')}${detail.length ? ' (les articles précédents sont enregistrés)' : ''}`); }
       const r = data[0];
       total += Number(r.montant); nb += besoin[id];
       detail.push({ article: am[id].nom, quantite: besoin[id], montant: Number(r.montant), stock_restant: r.stock_restant });
@@ -219,7 +232,7 @@ const actions = {
   },
   async historique(sb) {
     const { u, e } = await session(sb);
-    let q = sb.from('mouvements').select('*,articles(nom),utilisateurs(nom)')
+    let q = sb.from('mouvements').select('*,articles(nom),utilisateurs!mouvements_utilisateur_id_fkey(nom)')
       .eq('entreprise_id', e.id).order('created_at', { ascending: false }).limit(60);
     if (u.role === 'vendeur' && u.boutique_id) q = q.eq('boutique_id', u.boutique_id);
     const { data } = await q;
@@ -228,10 +241,11 @@ const actions = {
   // Le responsable annule une vente (erreur de saisie) : le stock revient, la vente reste barrée dans l'historique
   async vente_annuler(sb, b) {
     const { u, e } = await session(sb); patron(u);
+    verrouCaisse(e);
     const { data, error } = await sb.rpc('annuler_vente', { p_entreprise: e.id, p_mouvement: b.id, p_utilisateur: u.id });
     if (error) {
       if (/function|schema cache/i.test(error.message)) throw new Erreur('Mise à jour de la base nécessaire : contactez My automation.', 500);
-      throw new Erreur(error.message.replace(/^.*?:\s*/, ''));
+      throw erreurBase(error);
     }
     return { stock_restant: data?.[0]?.stock_restant };
   },
@@ -273,8 +287,8 @@ const actions = {
   },
   async equipe(sb) {
     const { u, e } = await session(sb); patron(u);
-    const { data } = await sb.from('utilisateurs').select('id,nom,role,boutique_id').eq('entreprise_id', e.id).eq('actif', true).order('created_at');
-    return { equipe: data || [] };
+    const { data } = await sb.from('utilisateurs').select('id,nom,role,boutique_id,pin_supervision_hash').eq('entreprise_id', e.id).eq('actif', true).order('created_at');
+    return { equipe: (data || []).map(({ pin_supervision_hash, ...x }) => ({ ...x, superviseur: !!pin_supervision_hash })) };
   },
   async utilisateur_save(sb, b) {
     const { u, e } = await session(sb); patron(u);
@@ -290,6 +304,86 @@ const actions = {
     if (b.id === u.id) throw new Erreur('Vous ne pouvez pas supprimer votre propre compte.');
     await sb.from('utilisateurs').update({ actif: false }).eq('id', b.id).eq('entreprise_id', e.id);
     return {};
+  },
+
+  // ---------- Contrôle de supervision ----------
+  async supervision_etat(sb) {
+    const { e } = await session(sb);
+    const { data: sup } = await sb.from('utilisateurs').select('id,nom').eq('entreprise_id', e.id).eq('actif', true).not('pin_supervision_hash', 'is', null).order('nom');
+    return { active: !!e.supervision_active, frequence: e.supervision_frequence || 45, echeance: e.supervision_echeance,
+      maintenant: new Date().toISOString(), verrouillee: !caisseOuverte(e), bloque_jusqu: e.supervision_bloque_jusqu, superviseurs: sup || [] };
+  },
+  async supervision_valider(sb, b) {
+    const { e } = await session(sb);
+    if (!e.supervision_active) throw new Erreur('Le contrôle de supervision n\'est pas activé.');
+    const pin = String(b.pin || '');
+    const { data: s } = await sb.from('utilisateurs').select('id,nom,pin_supervision_hash').eq('id', txt(b.utilisateur_id, 40)).eq('entreprise_id', e.id).eq('actif', true).maybeSingle();
+    if (!s?.pin_supervision_hash) throw new Erreur('Choisissez votre nom de superviseur.');
+    const bon = /^\d{4,6}$/.test(pin) && checkPin(pin, s.pin_supervision_hash);
+    const { data, error } = await sb.rpc('supervision_valider', { p_entreprise: e.id, p_utilisateur: s.id, p_pin_ok: bon });
+    if (error) {
+      const m = /TROP_ESSAIS:(\d\d:\d\d)/.exec(error.message);
+      if (m) throw new Erreur(`Trop d'essais. Réessayez après ${m[1]}.`, 429);
+      throw erreurBase(error);
+    }
+    const r = data[0];
+    if (!r.ok) {
+      if (r.bloque_jusqu) throw new Erreur(`Code incorrect. Trop d'essais : saisie bloquée 5 minutes.`, 429);
+      throw new Erreur(`Code incorrect. Encore ${r.essais_restants} essai(s).`, 401);
+    }
+    return { echeance: r.echeance, superviseur: s.nom, maintenant: new Date().toISOString() };
+  },
+  async supervision_config(sb, b) {
+    const { u, e } = await session(sb); patron(u);
+    const freq = Number(b.frequence);
+    if (![15, 30, 45, 60].includes(freq)) throw new Erreur('Fréquence : 15, 30, 45 ou 60 minutes.');
+    const active = b.active === true;
+    if (active) {
+      const { count } = await sb.from('utilisateurs').select('id', { count: 'exact', head: true }).eq('entreprise_id', e.id).eq('actif', true).not('pin_supervision_hash', 'is', null);
+      if (!count) throw new Erreur('Définissez d\'abord le PIN d\'au moins un superviseur.');
+    }
+    const { data, error } = await sb.rpc('supervision_configurer', { p_entreprise: e.id, p_active: active, p_frequence: freq, p_utilisateur: u.id });
+    if (error) throw erreurBase(error);
+    return data[0];
+  },
+  async superviseur_pin(sb, b) {
+    const { u, e } = await session(sb); patron(u);
+    const { data: x } = await sb.from('utilisateurs').select('id').eq('id', txt(b.utilisateur_id, 40)).eq('entreprise_id', e.id).eq('actif', true).maybeSingle();
+    if (!x) throw new Erreur('Membre introuvable.');
+    if (b.retirer === true) {
+      await sb.from('utilisateurs').update({ pin_supervision_hash: null }).eq('id', x.id).eq('entreprise_id', e.id);
+      return {};
+    }
+    if (!/^\d{4,6}$/.test(String(b.pin || ''))) throw new Erreur('PIN de supervision : 4 à 6 chiffres.');
+    await sb.from('utilisateurs').update({ pin_supervision_hash: hashPin(String(b.pin)) }).eq('id', x.id).eq('entreprise_id', e.id);
+    return {};
+  },
+  async supervision_historique(sb) {
+    const { u, e } = await session(sb); patron(u);
+    const { data } = await sb.from('supervision_controles').select('id,evenement,retard_secondes,created_at,utilisateurs(nom)').eq('entreprise_id', e.id).order('created_at', { ascending: false }).limit(100);
+    return { controles: data || [] };
+  },
+
+  // ---------- Renouvellement automatique du stock ----------
+  async article_renouvellement(sb, b) {
+    const { u, e } = await session(sb); patron(u);
+    const { data: a } = await sb.from('articles').select('id').eq('id', txt(b.article_id, 40)).eq('entreprise_id', e.id).maybeSingle();
+    if (!a) throw new Erreur('Article introuvable.');
+    const bq = await boutiqueAutorisee(sb, u, e, b.boutique_id);
+    const actif = b.actif === true;
+    const cible = b.cible === '' || b.cible === null || b.cible === undefined ? null : Math.round(Number(b.cible));
+    if (cible !== null && (!Number.isFinite(cible) || cible < 0 || cible > 1000000)) throw new Erreur('Quantité prévue : un nombre entre 0 et 1 000 000.');
+    if (actif && cible === null) throw new Erreur('Indiquez la quantité prévue chaque matin.');
+    const heure = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(b.heure || '')) ? b.heure : '08:00';
+    await sb.from('stocks').upsert({ article_id: a.id, boutique_id: bq.id, quantite: 0 }, { onConflict: 'article_id,boutique_id', ignoreDuplicates: true });
+    const { error } = await sb.from('stocks').update({ renouv_actif: actif, renouv_cible: cible, renouv_heure: heure }).eq('article_id', a.id).eq('boutique_id', bq.id);
+    if (error) throw new Erreur(/column|schema cache/i.test(error.message) ? 'Mise à jour de la base nécessaire : contactez My automation.' : error.message, 500);
+    return { actif, cible, heure };
+  },
+  async renouvellement_journal(sb) {
+    const { u, e } = await session(sb); patron(u);
+    const { data } = await sb.from('renouvellement_executions').select('jour,heure,statut,nb_renouveles,nb_ecarts,details,erreur,updated_at').eq('entreprise_id', e.id).order('jour', { ascending: false }).order('heure', { ascending: false }).limit(14);
+    return { executions: data || [] };
   },
 
   // ---------- Nouvel arrivage ----------

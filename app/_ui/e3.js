@@ -4,6 +4,7 @@ import { api, money, RAYONS, appliquerCouleurs, Bar, useArticles, ChoixBoutique,
 import { Personnes, Annonce } from './illus';
 import { Feuille } from './anim';
 import { Icone } from './icones';
+import { ParametresSupervision } from './supervision';
 function Clients({ me, notif, retour }) {
   const [list, setList] = useState(null); const [f, setF] = useState(null); const [q, setQ] = useState('');
   const [cats, setCats] = useState([]);
@@ -66,7 +67,7 @@ function Arrivage({ me, notif, retour }) {
   </>);
 }
 
-function Parametres({ me, notif, retour, recharger }) {
+function Parametres({ me, notif, retour, recharger, rechargerSup }) {
   const [p, setP] = useState({ whatsapp_patron: me.entreprise.whatsapp_patron || '', rapport: me.entreprise.rapport || 'soir', devise: me.entreprise.devise || 'FC', debut_journee: me.entreprise.debut_journee || 0 });
   const [eq, setEq] = useState([]); const [u, setU] = useState(null); const [b, setB] = useState(null);
   const loadEq = useCallback(() => api('equipe').then(j => setEq(j.equipe)).catch(e => notif(e.message, 1)), [notif]);
@@ -91,6 +92,7 @@ function Parametres({ me, notif, retour, recharger }) {
         <p className="muted" style={{ marginTop: 6 }}>{p.debut_journee === 0 ? 'La caisse du jour repart à zéro à minuit.' : `Votre journée va de ${p.debut_journee}h00 à ${(p.debut_journee + 23) % 24}h59 le lendemain. La caisse repart à zéro à ${p.debut_journee}h00.`}</p>
         {!me.whatsapp && <p className="muted" style={{ marginTop: 10 }}>L'envoi automatique sur WhatsApp sera activé par My automation.</p>}
         <div style={{ height: 12 }} /><button className="btn" onClick={saveP}>Enregistrer</button></div>
+      <ParametresSupervision notif={notif} recharger={rechargerSup} />
       <div className="card"><h2>Boutiques</h2><div className="list">{me.boutiques.map(x => <button key={x.id} className="item" onClick={() => setB(x)}><div className="t"><b>{x.nom}</b></div><Icone n="chevron" t={18} className="chev" /></button>)}</div>
         <div style={{ height: 8 }} /><button className="btn sec" onClick={() => setB({ nom: '' })}>+ Ajouter une boutique</button></div>
       <div className="card"><h2>Équipe</h2><div className="list">{eq.map(x => <button key={x.id} className="item" onClick={() => setU({ ...x, pin: '' })}><div className="t"><b>{x.nom}</b><small>{x.role === 'patron' ? 'Responsable' : 'Vendeur'} · {nomB(x.boutique_id)}</small></div><Icone n="chevron" t={18} className="chev" /></button>)}</div>

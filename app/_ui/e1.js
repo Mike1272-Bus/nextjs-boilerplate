@@ -4,6 +4,7 @@ import { api, money, Bar, useArticles, ChoixBoutique, boutiqueDefaut, Cherche, V
 import { Feuille, Compteur, Barres, m } from './anim';
 import { Icone } from './icones';
 import { Boutique, Caisse, Cartons, Annonce } from './illus';
+import { CaisseBandeau } from './supervision';
 
 function Login({ onOk }) {
   const [f, setF] = useState({ code: '', nom: '', pin: '' });
@@ -53,7 +54,7 @@ function raccourcis(me) {
   return r;
 }
 
-function Accueil({ me, ouvrir, onLogout, notif }) {
+function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle }) {
   const p = me.user.role === 'patron', md = me.entreprise.modules || [], d = me.entreprise.devise;
   const [t, setT] = useState(null);
   useEffect(() => { if (md.includes('stock')) api('tableau').then(setT).catch(e => notif(e.message, 1)); }, []);
@@ -90,6 +91,7 @@ function Accueil({ me, ouvrir, onLogout, notif }) {
       ) : <div className="squelette" style={{ height: 230, opacity: .25 }} aria-busy="true" />)}
     </header>
     <div className="page">
+      <CaisseBandeau sup={sup} ouvrir={ouvrirControle} />
       {bandeau && <div className="card" style={{ background: reste <= 2 ? 'var(--orange-f)' : 'var(--vert-f)', boxShadow: 'none' }}>
         <b style={{ display: 'block', color: reste <= 2 ? 'var(--orange)' : 'var(--vert)' }}>{me.entreprise.essai ? 'Essai gratuit' : 'Abonnement'} : {reste > 1 ? `encore ${reste} jours` : reste === 1 ? 'dernier jour demain' : 'dernier jour aujourd\'hui'} (jusqu'au {finFr})</b>
         <span className="muted">Ensuite : {me.entreprise.montant_mensuel} $ par mois pour garder l'application active. Vos données restent en sécurité.</span>
@@ -113,7 +115,7 @@ function Accueil({ me, ouvrir, onLogout, notif }) {
   </>);
 }
 
-function Mouvement({ me, notif, retour, type }) {
+function Mouvement({ me, notif, retour, type, sup, ouvrirControle }) {
   const [articles, load] = useArticles(notif);
   const [bq, setBq] = useState(boutiqueDefaut(me));
   const [q, setQ] = useState(''); const [panier, setPanier] = useState({}); const [ouvert, setOuvert] = useState(false); const [busy, setBusy] = useState(false);
@@ -143,6 +145,7 @@ function Mouvement({ me, notif, retour, type }) {
   return (<>
     <Bar titre={vente ? 'Nouvelle vente' : 'Réception'} retour={retour} />
     <div className="page" style={{ paddingBottom: lignes.length ? 190 : undefined }}>
+      {vente && <CaisseBandeau sup={sup} ouvrir={ouvrirControle} />}
       <ChoixBoutique me={me} value={bq} onChange={changerBoutique} />
       <p className="muted">Touchez chaque article pour l'ajouter{vente ? ' : le total se calcule tout seul' : ''}.</p>
       <Cherche value={q} onChange={setQ} placeholder="Chercher un article" />
@@ -168,10 +171,30 @@ function Mouvement({ me, notif, retour, type }) {
             <input value={n} inputMode="numeric" aria-label="Quantité" onChange={e => fixer(a, parseInt(e.target.value) || 0)} /><button onClick={() => ajouter(a)} aria-label="Plus">+</button></div></div>))}</div>
       {vente && <div className="total-vente"><span>Total à encaisser</span><b>{money(total, d)}</b></div>}
       {trop.map(l => <p key={l.a.id} className="erreur" style={{ marginTop: 0, marginBottom: 8 }}><Icone n="non" t={18} />Il n'y a que {stockDe(l.a)} {l.a.nom} en stock.</p>)}
-      <button className={'btn' + (vente ? '' : ' vert')} disabled={busy || !lignes.length || trop.length > 0} onClick={valider}>{busy ? 'Enregistrement…' : vente ? `Valider la vente · ${money(total, d)}` : 'Valider la réception'}</button>
+      {vente && sup?.verrouillee && <p className="erreur" style={{ marginTop: 0, marginBottom: 8 }}><Icone n="non" t={18} />Caisse en pause : le superviseur doit valider sa présence.</p>}
+      <button className={'btn' + (vente ? '' : ' vert')} disabled={busy || !lignes.length || trop.length > 0 || (vente && sup?.verrouillee)} onClick={valider}>{busy ? 'Enregistrement…' : vente ? `Valider la vente · ${money(total, d)}` : 'Valider la réception'}</button>
       <div style={{ height: 10 }} /><button className="btn sec" onClick={() => { setPanier({}); setOuvert(false); }}>Vider le panier</button>
     </>}</Feuille>
   </>);
+}
+
+function JournalRenouvellement({ notif }) {
+  const [j, setJ] = useState(null);
+  useEffect(() => { api('renouvellement_journal').then(r => setJ(r.executions)).catch(() => setJ([])); }, []);
+  if (!j?.length) return null;
+  const auj = new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10);
+  const du = j.filter(x => x.jour === auj);
+  if (!du.length) return null;
+  const ecarts = du.flatMap(x => (x.details || []).filter(d => d.ecart));
+  const pb = du.find(x => x.statut === 'erreur' || x.statut === 'manque' || x.statut === 'en_cours');
+  const nb = du.reduce((s, x) => s + x.nb_renouveles, 0);
+  return (
+    <div className="card" style={{ background: pb ? 'var(--rouge-f)' : ecarts.length ? 'var(--orange-f)' : 'var(--vert-f)', boxShadow: 'none' }}>
+      <b style={{ display: 'block', color: pb ? 'var(--rouge)' : ecarts.length ? 'var(--orange)' : 'var(--vert)' }}>
+        Renouvellement de ce matin : {pb ? (pb.statut === 'manque' ? 'non effectué, à vérifier' : 'en reprise') : `${nb} produit(s) remis au niveau`}</b>
+      {pb?.erreur && <span className="muted">{pb.statut === 'manque' ? pb.erreur : 'Le système réessaie automatiquement toutes les 5 minutes.'}</span>}
+      {ecarts.map((d, i) => <span key={i} className="muted" style={{ display: 'block' }}>Écart à vérifier : {d.article}{d.boutique ? ` (${d.boutique})` : ''} : {d.avant} en stock pour {d.cible} prévus (+{d.ecart})</span>)}
+    </div>);
 }
 
 function Stock({ me, notif, retour, ouvrir }) {
@@ -186,6 +209,7 @@ function Stock({ me, notif, retour, ouvrir }) {
     <Bar titre="Stock" retour={retour} />
     <div className="page">
       <ChoixBoutique me={me} value={bq} onChange={setBq} />
+      {p && <JournalRenouvellement notif={notif} />}
       <Cherche value={q} onChange={setQ} placeholder="Chercher un article ou une catégorie" />
       {articles && <div className="tabs" role="tablist">
         <button role="tab" aria-selected={filtre === 'tous'} className={filtre === 'tous' ? 'on' : ''} onClick={() => setFiltre('tous')}>Tous ({articles.length})</button>
@@ -200,7 +224,8 @@ function Stock({ me, notif, retour, ouvrir }) {
             <span className={'badge ' + e}>{e === 'ok' ? 'En stock' : e === 'bas' ? 'Stock bas' : 'Rupture'}</span></div>
           <div className="prix">{money(a.prix_vente, d)} <small className="muted" style={{ fontWeight: 600 }}>/ {a.unite}</small></div>
           <div><div className="mesure"><span>Quantité</span><b>{unite(s, a.unite)}</b></div><span className={'jauge ' + e} style={{ marginTop: 7 }}><i style={{ width: `${Math.max(4, s / max * 100)}%` }} /></span>
-            <div className="mesure" style={{ marginTop: 6 }}><span>Alerte à</span><b>{a.seuil_alerte}</b></div></div>
+            <div className="mesure" style={{ marginTop: 6 }}><span>Alerte à</span><b>{a.seuil_alerte}</b></div>
+            {a.renouv?.[bq]?.actif && <div className="mesure" style={{ marginTop: 6 }}><span>Chaque jour à {a.renouv[bq].heure}</span><b>remonte à {a.renouv[bq].cible}</b></div>}</div>
           <div className="row">
             <button className="btn petit" onClick={() => ouvrir('vente')}><Icone n="panier" t={18} />Vendre</button>
             {p && <button className="btn petit sec" onClick={() => setEdit({ a, q: s })}><Icone n="crayon" t={18} />Corriger</button>}

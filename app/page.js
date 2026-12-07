@@ -8,6 +8,7 @@ import { Feuille, m } from './_ui/anim';
 import { Articles, Rapport, Historique } from './_ui/e2';
 import { Clients, Arrivage, Parametres } from './_ui/e3';
 import { Animations, Ecran, Notification } from './_ui/anim';
+import { useSupervision, ControleSupervision } from './_ui/supervision';
 export default function App() {
   const [me, setMe] = useState(null);
   const [etat, setEtat] = useState('chargement');
@@ -15,6 +16,11 @@ export default function App() {
   const [toast, setToast] = useState(null);
   const [plus, setPlus] = useState(false);
   const minuterie = useRef(null);
+  const { sup, recharger: rechargerSup } = useSupervision(etat === 'ok' ? me : null);
+  const [ctrl, setCtrl] = useState(false);
+  useEffect(() => { const f = () => setCtrl(true); window.addEventListener('caisse-verrouillee', f); return () => window.removeEventListener('caisse-verrouillee', f); }, []);
+  // Sur l'écran de vente, la fenêtre de contrôle s'ouvre toute seule à la fin du cycle
+  useEffect(() => { if (sup?.verrouillee && vue === 'vente') setCtrl(true); }, [sup?.verrouillee, vue]);
   const notif = useCallback((msg, err) => {
     clearTimeout(minuterie.current); setToast({ msg, err, id: Date.now() });
     minuterie.current = setTimeout(() => setToast(null), err ? 4200 : 3000);
@@ -39,7 +45,7 @@ export default function App() {
     <button className="btn sec" onClick={async () => { await api('logout').catch(() => {}); setEtat('login'); }}>Changer de compte</button></div></div></div>;
   if (etat === 'login') return <Login onOk={charger} />;
 
-  const P = { me, notif, retour, recharger: charger };
+  const P = { me, notif, retour, recharger: charger, sup, ouvrirControle: () => setCtrl(true), rechargerSup };
   const ecrans = { vente: <Mouvement {...P} type="vente" />, reception: <Mouvement {...P} type="reception" />, stock: <Stock {...P} ouvrir={ouvrir} />,
     articles: <Articles {...P} />, rapport: <Rapport {...P} />, historique: <Historique {...P} />, clients: <Clients {...P} />,
     arrivage: <Arrivage {...P} />, parametres: <Parametres {...P} /> };
@@ -54,6 +60,7 @@ export default function App() {
         <div className="liste" style={{ boxShadow: 'none', padding: 0 }}>{raccourcis(me).map(([id, ic, ti, s, ton]) => <Raccourci key={id} ic={ic} titre={ti} s={s} ton={ton} onClick={() => { setPlus(false); ouvrir(id); }} />)}</div>
         <div style={{ height: 12 }} /><button className="btn rouge" onClick={async () => { setPlus(false); await api('logout'); setEtat('login'); }}><Icone n="sortir" t={18} />Se déconnecter</button>
       </>}</Feuille>
+      <ControleSupervision sup={sup} ouvert={ctrl} fermer={() => setCtrl(false)} recharger={rechargerSup} notif={notif} />
       <Notification toast={toast} />
     </div></Animations>
   );

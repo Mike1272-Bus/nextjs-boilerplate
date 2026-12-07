@@ -1,1 +1,1 @@
-{ "crons": [ { "path": "/api/cron", "schedule": "0 18 * * *" } ] }
+{ "crons": [ { "path": "/api/cron", "schedule": "0 18 * * *" }, { "path": "/api/renouvellement", "schedule": "5 6 * * *" } ] }

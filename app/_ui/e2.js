@@ -9,20 +9,33 @@ function Articles({ me, notif, retour }) {
   const [f, setF] = useState(null);
   const vide = { nom: '', categorie: '', unite: 'pièce', prix_vente: '', prix_achat: '', seuil_alerte: 5 };
   const cats = [...new Set((articles || []).map(a => a.categorie).filter(Boolean))];
-  const save = async () => { try { await api('article_save', f); notif(f.id ? 'Article modifié' : 'Article ajouté'); setF(null); load(); } catch (e) { notif(e.message, 1); } };
+  const rn0 = a => Object.fromEntries(me.boutiques.map(b => { const r = a?.renouv?.[b.id]; return [b.id, { actif: !!r?.actif, cible: r?.cible ?? '', heure: r?.heure || '08:00' }]; }));
+  const save = async () => {
+    try {
+      const j = await api('article_save', f);
+      // Renouvellement automatique : seulement les boutiques dont le réglage a changé
+      const avant = rn0(f.id ? articles.find(a => a.id === f.id) : null);
+      for (const b of me.boutiques) {
+        const x = f.rn?.[b.id]; if (!x) continue;
+        if (JSON.stringify(x) !== JSON.stringify(avant[b.id])) await api('article_renouvellement', { article_id: j.id, boutique_id: b.id, actif: x.actif, cible: x.cible, heure: x.heure });
+      }
+      notif(f.id ? 'Article modifié' : 'Article ajouté'); setF(null); load();
+    } catch (e) { notif(e.message, 1); }
+  };
+  const setRn = (bid, k, v) => setF({ ...f, rn: { ...f.rn, [bid]: { ...f.rn[bid], [k]: v } } });
   const del = async () => { if (!confirm('Retirer cet article de la liste ?')) return; try { await api('article_delete', { id: f.id }); notif('Article retiré'); setF(null); load(); } catch (e) { notif(e.message, 1); } };
   return (<>
-    <Bar titre="Mes articles" retour={retour} droite={<button onClick={() => setF(vide)} aria-label="Ajouter"><Icone n="plus" t={20} /></button>} />
+    <Bar titre="Mes articles" retour={retour} droite={<button onClick={() => setF({ ...vide, rn: rn0(null) })} aria-label="Ajouter"><Icone n="plus" t={20} /></button>} />
     <div className="page">
       <p className="muted">Ajoutez, modifiez ou retirez vos articles à tout moment. Ils apparaissent tout de suite chez vos vendeurs.</p>
       <div className="liste">
         {(articles || []).map(a => (
-          <button key={a.id} className="item" onClick={() => setF({ ...a, prix_achat: a.prix_achat ?? '' })}>
-            <div className="t"><b>{a.nom}</b><small>{a.categorie ? a.categorie + ' · ' : ''}{money(a.prix_vente, me.entreprise.devise)} / {a.unite} · alerte à {a.seuil_alerte}</small></div><Icone n="chevron" t={18} className="chev" />
+          <button key={a.id} className="item" onClick={() => setF({ ...a, prix_achat: a.prix_achat ?? '', rn: rn0(a) })}>
+            <div className="t"><b>{a.nom}</b><small>{a.categorie ? a.categorie + ' · ' : ''}{money(a.prix_vente, me.entreprise.devise)} / {a.unite} · alerte à {a.seuil_alerte}{Object.values(a.renouv || {}).some(r => r.actif) ? ' · renouvelé chaque matin' : ''}</small></div><Icone n="chevron" t={18} className="chev" />
           </button>))}
         {articles && !articles.length && <Vide Illus={Cartons} titre="Aucun article">Touchez « Ajouter un article » pour créer le premier.</Vide>}
       </div>
-      <button className="btn" onClick={() => setF(vide)}>+ Ajouter un article</button>
+      <button className="btn" onClick={() => setF({ ...vide, rn: rn0(null) })}>+ Ajouter un article</button>
     </div>
     <Feuille onClose={() => setF(null)}>{f && <>
       <h2>{f.id ? 'Modifier l\'article' : 'Nouvel article'}</h2>
@@ -32,6 +45,17 @@ function Articles({ me, notif, retour }) {
         <div><label>Unité</label><input value={f.unite} onChange={e => setF({ ...f, unite: e.target.value })} list="unites" /><datalist id="unites">{['pièce', 'carton', 'sac', 'kg', 'litre', 'boîte', 'paire'].map(u => <option key={u} value={u} />)}</datalist></div></div>
       <div className="row"><div><label>Prix d'achat ({me.entreprise.devise || 'FC'}, facultatif)</label><input value={f.prix_achat} inputMode="decimal" onChange={e => setF({ ...f, prix_achat: e.target.value })} /></div>
         <div><label>Alerte quand il reste</label><input value={f.seuil_alerte} inputMode="numeric" onChange={e => setF({ ...f, seuil_alerte: e.target.value })} /></div></div>
+      <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--ligne)' }}>
+        <h2 style={{ fontSize: 16 }}>Renouvellement automatique</h2>
+        <p className="muted" style={{ marginTop: 4 }}>Chaque matin, le stock remonte tout seul à la quantité prévue (ex. 30 restants → 240 : le système ajoute 210). Il ne retire jamais rien.</p>
+        {me.boutiques.map(b => { const x = f.rn?.[b.id] || { actif: false, cible: '', heure: '08:00' }; return (
+          <div key={b.id} style={{ marginTop: 12 }}>
+            {me.boutiques.length > 1 && <b style={{ display: 'block', marginBottom: 6 }}>{b.nom}</b>}
+            <div className="chips">{[[false, 'Désactivé'], [true, 'Activé']].map(([v, l]) => <button key={l} type="button" className={x.actif === v ? 'on' : ''} onClick={() => setRn(b.id, 'actif', v)}>{l}</button>)}</div>
+            {x.actif && <div className="row"><div><label>Stock prévu chaque matin</label><input value={x.cible} inputMode="numeric" onChange={e => setRn(b.id, 'cible', e.target.value.replace(/\D/g, ''))} placeholder="ex : 240" /></div>
+              <div><label>Heure</label><input type="time" value={x.heure} onChange={e => setRn(b.id, 'heure', e.target.value || '08:00')} /></div></div>}
+          </div>); })}
+      </div>
       <div style={{ height: 16 }} /><button className="btn" onClick={save}>Enregistrer</button>
       {f.id && <><div style={{ height: 10 }} /><button className="btn rouge" onClick={del}>Retirer l'article</button></>}
     </>}</Feuille>
@@ -72,14 +96,14 @@ function Historique({ me, notif, retour }) {
     catch (e) { notif(e.message, 1); } finally { setBusy(false); }
   };
   const nomB = id => me.boutiques.find(b => b.id === id)?.nom || '';
-  const lib = { vente: 'Vente', reception: 'Réception', correction: 'Correction' };
+  const lib = { vente: 'Vente', reception: 'Réception', correction: 'Correction', renouvellement: 'Renouvellement auto' };
   return (<>
     <Bar titre="Historique" retour={retour} />
     <div className="page"><div className="liste">
       {p && <p className="muted">Une erreur de vente ? Touchez la vente pour l'annuler (7 jours maximum).</p>}
       {m === null ? <p className="empty">Chargement…</p> : !m.length ? <Vide Illus={Cartons} titre="Aucune opération">Les ventes et réceptions apparaîtront ici.</Vide> : m.map(x => {
         const contenu = <><div className="t"><b style={x.annule_le ? { textDecoration: 'line-through', opacity: .55 } : null}>{lib[x.type]} · {x.articles?.nom}</b>
-          <small>{x.annule_le ? 'Annulée · ' : ''}{new Date(x.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} · {nomB(x.boutique_id)} · {x.utilisateurs?.nom || ''}</small></div>
+          <small>{x.annule_le ? 'Annulée · ' : ''}{new Date(x.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} · {x.type === 'renouvellement' ? `${x.quantite_avant} → ${x.quantite_apres} · système · ${nomB(x.boutique_id)}` : `${nomB(x.boutique_id)} · ${x.utilisateurs?.nom || ''}`}</small></div>
           <div className="qte" style={x.annule_le ? { textDecoration: 'line-through', opacity: .55 } : null}>{x.type === 'vente' ? '−' : x.quantite > 0 ? '+' : ''}{x.quantite}</div></>;
         return annulable(x) ? <button key={x.id} className="item" onClick={() => setSel(x)}>{contenu}</button> : <div key={x.id} className="item">{contenu}</div>;
       })}
