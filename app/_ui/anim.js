@@ -69,19 +69,25 @@ export function Compteur({ valeur, format }) {
   return <span ref={ref}>{txt}</span>;
 }
 
-// Barres des 7 jours : elles poussent l'une après l'autre
-export function Barres({ serie, aujourdhui }) {
+// Barres des 7 jours en blocs empilés ; la bulle noire donne le montant du jour
+export function Barres({ serie, aujourdhui, format }) {
   const max = Math.max(1, ...serie.map(x => x.total));
   const J = ['di', 'lu', 'ma', 'me', 'je', 've', 'sa'];
+  const N = 8;
   return (
     <div className="barres" aria-label="Ventes des 7 derniers jours">
-      {serie.map((x, i) => (
-        <div key={x.date} className={'col' + (x.date === aujourdhui ? ' auj' : '')}>
-          <m.div className="b" style={{ height: `${Math.max(5, (x.total / max) * 100)}%` }}
-            initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ delay: .15 + i * .06, ...RESSORT }} />
-          <small>{x.date === aujourdhui ? 'auj.' : J[new Date(x.date + 'T12:00:00Z').getUTCDay()]}</small>
-        </div>
-      ))}
+      {serie.map((x, i) => {
+        const auj = x.date === aujourdhui, n = x.total > 0 ? Math.max(1, Math.round(x.total / max * N)) : 0;
+        return (
+          <div key={x.date} className={'col' + (auj ? ' auj' : '')}>
+            {auj && format && <span className="bulle">{format(x.total)}</span>}
+            <div className="pile">
+              {n === 0 ? <span className="bloc vide" /> : [...Array(n)].map((_, k) =>
+                <m.span key={k} className="bloc" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .1 + i * .05 + k * .03, duration: .3 }} />)}
+            </div>
+            <small>{auj ? 'auj.' : J[new Date(x.date + 'T12:00:00Z').getUTCDay()]}</small>
+          </div>);
+      })}
     </div>
   );
 }

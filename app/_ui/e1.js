@@ -38,6 +38,16 @@ function Login({ onOk }) {
   );
 }
 
+// Petite courbe des 7 jours (carte noire)
+function Courbe({ serie }) {
+  const W = 140, H = 46, max = Math.max(1, ...serie.map(x => x.total));
+  const pts = serie.map((x, i) => [i / (serie.length - 1) * W, H - 4 - (x.total / max) * (H - 10)]);
+  const ligne = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const [lx, ly] = pts[pts.length - 1];
+  return <svg className="courbe" viewBox={`-4 0 ${W + 8} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+    <path d={`${ligne} L${W} ${H} L0 ${H} Z`} className="aire" /><path d={ligne} className="trait" /><circle cx={lx} cy={ly} r="4" className="pt" /></svg>;
+}
+
 function Raccourci({ ic, titre, s, onClick, ton }) {
   return <button className="raccourci" onClick={onClick}><span className={'pastille' + (ton ? ' ' + ton : '')}><Icone n={ic} t={21} /></span><span className="t"><b>{titre}</b><small>{s}</small></span><Icone n="chevron" t={18} className="chev" /></button>;
 }
@@ -106,14 +116,28 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger }
         <span className="muted">Ensuite : {me.entreprise.montant_mensuel} $ par mois pour garder l'application active. Vos données restent en sécurité.</span>
         {p && reste <= 3 && <a className="btn petit" style={{ marginTop: 10 }} href={`https://wa.me/243831710181?text=${encodeURIComponent(`Bonjour Mike, je veux continuer My automation pour ${me.entreprise.nom} (${me.entreprise.montant_mensuel} $ par mois).`)}`} target="_blank" rel="noreferrer">Continuer : payer sur WhatsApp</a>}
       </div>}
+      {t && <div className="mini-stats">
+        <div className="mini citron">
+          <div className="mh"><span><Icone n={evol !== null && evol < 0 ? 'baisse' : 'hausse'} t={15} />Vs hier</span></div>
+          <b className="mv">{evol === null ? '—' : `${evol >= 0 ? '+' : ''}${evol} %`}</b>
+          <small>{evol === null ? 'Pas encore de ventes hier pour comparer.' : evol >= 0 ? 'Vous vendez plus qu\'hier.' : 'Moins qu\'hier pour le moment.'}</small>
+          <div className="points" aria-label={`${t.serie.filter(x => x.total > 0).length} jours avec des ventes sur 7`}>{t.serie.map(x => <i key={x.date} className={x.total > 0 ? 'on' : ''} />)}</div>
+          <small className="pl">{t.serie.filter(x => x.total > 0).length} jours sur 7 avec des ventes</small>
+        </div>
+        <div className="mini noir">
+          <div className="mh"><span>7 derniers jours</span></div>
+          <b className="mv">{money(Math.round(t.semaine), d)}</b>
+          <Courbe serie={t.serie} />
+        </div>
+      </div>}
+      {t && <section className="graph" aria-label="Ventes des 7 derniers jours">
+        <div className="haut"><b>Cette semaine</b><span>{money(Math.round(t.semaine), d)}</span></div>
+        <Barres serie={t.serie} aujourdhui={auj.date} format={v => money(Math.round(v), d)} />
+      </section>}
       {md.includes('arrivage') && <button className="action-vente" onClick={() => ouvrir('arrivage')}>
         <span className="tx"><span className="plus"><Icone n="arrivage" t={20} /></span><b>Nouvel arrivage</b><small>Prévenir vos clients sur WhatsApp</small></span>
         <Annonce className="ill" />
       </button>}
-      {t && <section className="graph" aria-label="Ventes des 7 derniers jours">
-        <div className="haut"><b>Cette semaine</b><span>{money(Math.round(t.semaine), d)}</span></div>
-        <Barres serie={t.serie} aujourdhui={auj.date} />
-      </section>}
       <div className="titre-section"><h2>Raccourcis</h2></div>
       <div className="liste">{raccourcis(me).map(([id, ic, ti, s, ton]) => <Raccourci key={id} ic={ic} titre={ti} s={s} ton={ton} onClick={() => ouvrir(id)} />)}</div>
     </div>

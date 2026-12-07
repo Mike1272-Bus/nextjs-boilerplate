@@ -1,6 +1,6 @@
 import './globals.css';
 import './extra.css';
-import '@fontsource-variable/bricolage-grotesque/opsz.css';
+import '@fontsource/itim/400.css';
 
 export const metadata = {
   title: 'My automation',
