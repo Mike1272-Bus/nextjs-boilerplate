@@ -127,11 +127,13 @@ const actions = {
       sb.from('boutiques').select('id').eq('entreprise_id', e.id).eq('actif', true)
     ]);
     const ids = (boutiques || []).map(x => x.id);
-    const { data: stocks } = ids.length ? await sb.from('stocks').select('article_id,boutique_id,quantite,renouv_actif,renouv_cible,renouv_heure').in('boutique_id', ids) : { data: [] };
+    // Tant que la migration du 07/12 n'est pas faite, on retombe sur les colonnes de base (l'app continue de marcher)
+    let { data: stocks, error: errSt } = ids.length ? await sb.from('stocks').select('article_id,boutique_id,quantite,renouv_actif,renouv_cible,renouv_heure').in('boutique_id', ids) : { data: [] };
+    if (errSt) ({ data: stocks } = await sb.from('stocks').select('article_id,boutique_id,quantite').in('boutique_id', ids));
     const st = {}, rn = {};
     (stocks || []).forEach(s => {
       (st[s.article_id] ||= {})[s.boutique_id] = s.quantite;
-      if (s.renouv_actif || s.renouv_cible !== null) (rn[s.article_id] ||= {})[s.boutique_id] = { actif: s.renouv_actif, cible: s.renouv_cible, heure: String(s.renouv_heure || '08:00').slice(0, 5) };
+      if (s.renouv_actif || (s.renouv_cible !== null && s.renouv_cible !== undefined)) (rn[s.article_id] ||= {})[s.boutique_id] = { actif: s.renouv_actif, cible: s.renouv_cible, heure: String(s.renouv_heure || '08:00').slice(0, 5) };
     });
     return { articles: (articles || []).map(a => ({ ...a, stock: st[a.id] || {}, renouv: rn[a.id] || {} })) };
   },
@@ -287,7 +289,8 @@ const actions = {
   },
   async equipe(sb) {
     const { u, e } = await session(sb); patron(u);
-    const { data } = await sb.from('utilisateurs').select('id,nom,role,boutique_id,pin_supervision_hash').eq('entreprise_id', e.id).eq('actif', true).order('created_at');
+    let { data, error } = await sb.from('utilisateurs').select('id,nom,role,boutique_id,pin_supervision_hash').eq('entreprise_id', e.id).eq('actif', true).order('created_at');
+    if (error) ({ data } = await sb.from('utilisateurs').select('id,nom,role,boutique_id').eq('entreprise_id', e.id).eq('actif', true).order('created_at'));
     return { equipe: (data || []).map(({ pin_supervision_hash, ...x }) => ({ ...x, superviseur: !!pin_supervision_hash })) };
   },
   async utilisateur_save(sb, b) {
@@ -377,7 +380,7 @@ const actions = {
     const heure = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(b.heure || '')) ? b.heure : '08:00';
     await sb.from('stocks').upsert({ article_id: a.id, boutique_id: bq.id, quantite: 0 }, { onConflict: 'article_id,boutique_id', ignoreDuplicates: true });
     const { error } = await sb.from('stocks').update({ renouv_actif: actif, renouv_cible: cible, renouv_heure: heure }).eq('article_id', a.id).eq('boutique_id', bq.id);
-    if (error) throw new Erreur(/column|schema cache/i.test(error.message) ? 'Mise à jour de la base nécessaire : contactez My automation.' : error.message, 500);
+    if (error) throw new Erreur(/column|schema cache/i.test(error.message) ? 'Mise à jour de la base nécessaire : contactez My automation.' : error.message, 409);
     return { actif, cible, heure };
   },
   async renouvellement_journal(sb) {
