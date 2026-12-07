@@ -78,7 +78,7 @@ function Onglets({ me, vue, ouvrir, plus }) {
     <nav className="nav" aria-label="Navigation">
       {[...o, ['plus', 'menu', 'Plus']].map(([id, ic, l]) => (
         <button key={id} className={actif === id ? 'on' : ''} aria-current={actif === id ? 'page' : undefined} onClick={() => id === 'plus' ? plus() : ouvrir(id)}>
-          <span className="ico">{actif === id && <m.span layoutId="pastille-nav" className="fondu" transition={{ type: 'spring', stiffness: 520, damping: 40 }} />}<Icone n={ic} t={22} /></span>{l}
+          <span className="ico">{actif === id && <m.span layoutId="pastille-nav" className="fondu" transition={{ type: 'spring', stiffness: 520, damping: 40 }} />}<Icone n={ic} t={22} /><span className="lbl">{l}</span></span>
         </button>))}
     </nav>
   );

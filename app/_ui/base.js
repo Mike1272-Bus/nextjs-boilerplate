@@ -18,7 +18,6 @@ function appliquerCouleurs(c) {
   if (!c?.couleur) return;
   const r = document.documentElement.style;
   r.setProperty('--bleu', c.couleur); r.setProperty('--bleu2', c.couleur2 || c.couleur);
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', c.couleur);
 }
 
 function Bar({ titre, retour, droite }) {

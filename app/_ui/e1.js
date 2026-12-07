@@ -74,12 +74,13 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle }) {
       <div className="entete">
         <div className="avatar" aria-hidden="true">{ini}</div>
         <div className="qui"><small>{salut}, {me.user.nom}</small><b>{me.entreprise.nom}</b></div>
-        <button className="rond" onClick={onLogout} aria-label="Se déconnecter"><Icone n="sortir" t={20} /></button>
+        <button className="rond" onClick={onLogout} aria-label="Se déconnecter"><Icone n="sortir" t={21} /></button>
       </div>
       {md.includes('stock') && (t ? (
         <section className="caisse" aria-label="Caisse du jour">
+          <div className="corps-c">
           <div className="haut"><span className="lib">{me.entreprise.debut_journee ? `Ventes depuis ${me.entreprise.debut_journee}h` : 'Ventes du jour'} · {bq ? bq.nom : 'toutes les boutiques'}</span>
-            {evol !== null && <span className="evol"><Icone n={evol >= 0 ? 'hausse' : 'baisse'} t={13} />{evol >= 0 ? '+' : ''}{evol} % vs hier</span>}</div>
+            {evol !== null && <span className="evol"><Icone n={evol >= 0 ? 'hausse' : 'baisse'} t={13} />{evol >= 0 ? '+' : ''}{evol} %</span>}</div>
           <div className="total"><Compteur valeur={auj.total} format={fmt} /></div>
           <div className="sous-chiffres">
             <div className="sc"><span>Articles vendus</span><b>{auj.nb}</b></div>
@@ -87,21 +88,23 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle }) {
             <button className={'sc' + (t.stock_bas ? ' alerte' : '')} onClick={() => ouvrir('stock')}><span>{t.stock_bas ? 'À commander' : 'Ruptures'}</span><b>{t.stock_bas || 'Aucune'}</b></button>
             <div className="sc"><span>Le plus vendu</span><b>{t.top ? `${t.top.nom} (${t.top.quantite})` : '—'}</b></div>
           </div>
+          </div>
+          <button className="poignee" onClick={() => ouvrir('vente')} aria-label="Nouvelle vente"><Icone n="plus" t={22} /><span>Vendre</span></button>
         </section>
       ) : <div className="squelette" style={{ height: 230, opacity: .25 }} aria-busy="true" />)}
     </header>
     <div className="page">
+      <nav className="actions-rondes" aria-label="Actions rapides">
+        {[md.includes('stock') && ['vente', 'panier', 'Vendre', 1], md.includes('stock') && ['reception', 'reception', 'Réception'], md.includes('stock') && ['stock', 'stock', 'Stock'], md.includes('arrivage') && ['arrivage', 'arrivage', 'Arrivage'], md.includes('arrivage') && !md.includes('stock') && ['clients', 'clients', 'Clients'], p && ['rapport', 'rapport', 'Rapport']].filter(Boolean).slice(0, 5).map(([id, ic, l, fort]) =>
+          <button key={id} className={fort ? 'fort' : ''} onClick={() => ouvrir(id)}><span className="cercle"><Icone n={ic} t={24} /></span>{l}</button>)}
+      </nav>
       <CaisseBandeau sup={sup} ouvrir={ouvrirControle} />
       {bandeau && <div className="card" style={{ background: reste <= 2 ? 'var(--orange-f)' : 'var(--vert-f)', boxShadow: 'none' }}>
         <b style={{ display: 'block', color: reste <= 2 ? 'var(--orange)' : 'var(--vert)' }}>{me.entreprise.essai ? 'Essai gratuit' : 'Abonnement'} : {reste > 1 ? `encore ${reste} jours` : reste === 1 ? 'dernier jour demain' : 'dernier jour aujourd\'hui'} (jusqu'au {finFr})</b>
         <span className="muted">Ensuite : {me.entreprise.montant_mensuel} $ par mois pour garder l'application active. Vos données restent en sécurité.</span>
         {p && reste <= 3 && <a className="btn petit" style={{ marginTop: 10 }} href={`https://wa.me/243831710181?text=${encodeURIComponent(`Bonjour Mike, je veux continuer My automation pour ${me.entreprise.nom} (${me.entreprise.montant_mensuel} $ par mois).`)}`} target="_blank" rel="noreferrer">Continuer : payer sur WhatsApp</a>}
       </div>}
-      {md.includes('stock') && <button className="action-vente" onClick={() => ouvrir('vente')}>
-        <span className="tx"><span className="plus"><Icone n="plus" t={20} /></span><b>Nouvelle vente</b><small>Le stock se met à jour tout seul</small></span>
-        <Caisse className="ill" />
-      </button>}
-      {md.includes('arrivage') && <button className={'action-vente' + (md.includes('stock') ? ' arr' : '')} onClick={() => ouvrir('arrivage')}>
+      {md.includes('arrivage') && <button className="action-vente" onClick={() => ouvrir('arrivage')}>
         <span className="tx"><span className="plus"><Icone n="arrivage" t={20} /></span><b>Nouvel arrivage</b><small>Prévenir vos clients sur WhatsApp</small></span>
         <Annonce className="ill" />
       </button>}

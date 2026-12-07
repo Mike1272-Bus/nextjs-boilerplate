@@ -1,6 +1,6 @@
 import './globals.css';
 import './extra.css';
-import '@fontsource-variable/plus-jakarta-sans';
+import '@fontsource-variable/bricolage-grotesque/opsz.css';
 
 export const metadata = {
   title: 'My automation',
@@ -9,7 +9,7 @@ export const metadata = {
   appleWebApp: { capable: true, title: 'My automation', statusBarStyle: 'default' },
   icons: { icon: '/logo-192.png', apple: '/logo-192.png' }
 };
-export const viewport = { themeColor: '#3b4fe4', width: 'device-width', initialScale: 1, maximumScale: 1 };
+export const viewport = { themeColor: '#eceef2', width: 'device-width', initialScale: 1, maximumScale: 1 };
 
 export default function RootLayout({ children }) {
   return (
