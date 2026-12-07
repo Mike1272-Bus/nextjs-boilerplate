@@ -197,10 +197,38 @@ function JournalRenouvellement({ notif }) {
     </div>);
 }
 
+// Vue d'ensemble (responsable) : le stock de chaque dépôt côte à côte. Lecture seule :
+// chaque vente, réception ou correction se fait toujours dans UN dépôt choisi.
+function VueDepots({ me, articles, q, setQ, choisir }) {
+  const bqs = me.boutiques;
+  const [seulBas, setSeulBas] = useState(false);
+  const etat = (a, id) => { const s = a.stock[id] ?? 0; return s <= 0 ? 'zero' : s <= a.seuil_alerte ? 'bas' : 'ok'; };
+  const vis = (articles || []).filter(a => (a.nom + ' ' + (a.categorie || '')).toLowerCase().includes(q.toLowerCase()) && (!seulBas || bqs.some(b => etat(a, b.id) !== 'ok')));
+  const totalDepot = id => (articles || []).reduce((t, a) => t + (a.stock[id] ?? 0), 0);
+  const bas = id => (articles || []).filter(a => etat(a, id) !== 'ok').length;
+  return (<>
+    <div className="liste">{bqs.map(b => <button key={b.id} className="raccourci" onClick={() => choisir(b.id)}>
+      <span className="pastille"><Icone n="stock" t={20} /></span>
+      <span className="t"><b>{b.nom}</b><small>{totalDepot(b.id)} unités en stock{bas(b.id) ? ` · ${bas(b.id)} à commander` : ''}</small></span>
+      <Icone n="chevron" t={18} className="chev" /></button>)}</div>
+    <Cherche value={q} onChange={setQ} placeholder="Chercher un article" />
+    <div className="tabs"><button className={!seulBas ? 'on' : ''} onClick={() => setSeulBas(false)}>Tous les articles</button><button className={seulBas ? 'on' : ''} onClick={() => setSeulBas(true)}>À commander</button></div>
+    {articles === null ? <div className="squelette" style={{ height: 180 }} aria-busy="true" /> : !vis.length ? <div className="card"><Vide Illus={Cartons} titre="Aucun article" /></div> :
+      vis.map(a => { const tot = bqs.reduce((t, b) => t + (a.stock[b.id] ?? 0), 0); return (
+        <article key={a.id} className="fiche">
+          <div className="l1"><div className="t"><b>{a.nom}</b><small>{a.categorie || 'Sans catégorie'} · total {unite(tot, a.unite)}</small></div></div>
+          <div>{bqs.map(b => { const s = a.stock[b.id] ?? 0, e = etat(a, b.id); return (
+            <div key={b.id} className="mesure" style={{ padding: '6px 0', borderTop: '1px solid var(--ligne)' }}><span>{b.nom}</span>
+              <b style={{ color: e === 'zero' ? 'var(--rouge)' : e === 'bas' ? 'var(--orange)' : undefined }}>{unite(s, a.unite)}{e !== 'ok' ? (e === 'zero' ? ' · rupture' : ' · bas') : ''}</b></div>); })}</div>
+        </article>); })}
+    <p className="muted" style={{ textAlign: 'center' }}>Vue de contrôle : pour vendre ou corriger, choisissez un dépôt. Chaque dépôt garde son propre stock.</p>
+  </>);
+}
+
 function Stock({ me, notif, retour, ouvrir }) {
   const [articles, load] = useArticles(notif);
-  const [bq, setBq] = useState(boutiqueDefaut(me)); const [edit, setEdit] = useState(null); const [q, setQ] = useState(''); const [filtre, setFiltre] = useState('tous');
   const p = me.user.role === 'patron', d = me.entreprise.devise;
+  const [bq, setBq] = useState(p && me.boutiques.length > 1 ? 'tous' : boutiqueDefaut(me)); const [edit, setEdit] = useState(null); const [q, setQ] = useState(''); const [filtre, setFiltre] = useState('tous');
   const enreg = async () => { try { await api('inventaire', { boutique_id: bq, article_id: edit.a.id, quantite: edit.q }); notif('Quantité corrigée'); setEdit(null); load(); } catch (e) { notif(e.message, 1); } };
   const etat = a => { const s = a.stock[bq] ?? 0; return s <= 0 ? 'zero' : s <= a.seuil_alerte ? 'bas' : 'ok'; };
   const nbBas = (articles || []).filter(a => etat(a) !== 'ok').length;
@@ -208,8 +236,9 @@ function Stock({ me, notif, retour, ouvrir }) {
   return (<>
     <Bar titre="Stock" retour={retour} />
     <div className="page">
-      <ChoixBoutique me={me} value={bq} onChange={setBq} />
-      {p && <JournalRenouvellement notif={notif} />}
+      <ChoixBoutique me={me} value={bq} onChange={setBq} tous />
+      {p && bq !== 'tous' && <JournalRenouvellement notif={notif} />}
+      {bq === 'tous' ? <VueDepots me={me} articles={articles} q={q} setQ={setQ} choisir={setBq} /> : <>
       <Cherche value={q} onChange={setQ} placeholder="Chercher un article ou une catégorie" />
       {articles && <div className="tabs" role="tablist">
         <button role="tab" aria-selected={filtre === 'tous'} className={filtre === 'tous' ? 'on' : ''} onClick={() => setFiltre('tous')}>Tous ({articles.length})</button>
@@ -231,6 +260,7 @@ function Stock({ me, notif, retour, ouvrir }) {
             {p && <button className="btn petit sec" onClick={() => setEdit({ a, q: s })}><Icone n="crayon" t={18} />Corriger</button>}
           </div>
         </article>); })}
+      </>}
     </div>
     <Feuille onClose={() => setEdit(null)}>{edit && <>
       <h2>{edit.a.nom}</h2><p className="muted">Quantité réellement comptée dans cette boutique :</p>

@@ -32,9 +32,11 @@ function useArticles(notif) {
   return [list, load];
 }
 
-function ChoixBoutique({ me, value, onChange }) {
+function ChoixBoutique({ me, value, onChange, tous }) {
   if (me.user.role === 'vendeur' && me.user.boutique_id) return null;
-  return <div className="tabs">{me.boutiques.map(b => <button key={b.id} className={value === b.id ? 'on' : ''} onClick={() => onChange(b.id)}>{b.nom}</button>)}</div>;
+  const vueTous = tous && me.user.role === 'patron' && me.boutiques.length > 1;
+  return <div className="tabs">{vueTous && <button className={value === 'tous' ? 'on' : ''} onClick={() => onChange('tous')}>Tous</button>}
+    {me.boutiques.map(b => <button key={b.id} className={value === b.id ? 'on' : ''} onClick={() => onChange(b.id)}>{b.nom}</button>)}</div>;
 }
 const boutiqueDefaut = me => me.user.boutique_id || me.boutiques[0]?.id;
 
