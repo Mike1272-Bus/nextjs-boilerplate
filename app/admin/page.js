@@ -69,8 +69,6 @@ export default function Admin() {
   const [pp, setPp] = useState({ nom: '', mpesa: '', airtel: '', orange: '', mtn: '', fondeka_install_10: '', fondeka_install_15: '', fondeka_install_20: '', fondeka_mensuel: '' }); const [msgP, setMsgP] = useState('');
   const [aVerifier, setAVerifier] = useState(null);
   const [rappels, setRappels] = useState(null);
-  const [essais, setEssais] = useState(null);
-  const chargerEssais = async () => { const j = await post('admin_essais', { admin_key: cle }); if (!j.ok) return setMsg2('❌ ' + j.erreur); setEssais(j.essais); };
   const chargerRappels = async () => { const j = await post('admin_rappels', { admin_key: cle }); if (!j.ok) return setMsg2('❌ ' + j.erreur); setRappels(j.rappels); };
   const factureRappel = async x => { const j = await post('admin_facture_creer', { code: x.code, type: 'mensuel', admin_key: cle }); if (!j.ok) return alert(j.erreur);
     setRappels(rs => rs.map(r => r.code === x.code ? { ...r, facture: j.facture_id } : r)); };
@@ -193,19 +191,6 @@ export default function Admin() {
           </div>); }))}
         {inscr && msg && <p style={{ marginTop: 10, fontWeight: 700 }}>{msg}</p>}
         {vendeursPins.length > 0 && <p style={{ marginTop: 10 }}>👥 PIN vendeurs (envoyés avec l'accès) : {vendeursPins.map(v => `${v.nom} ${v.pin}`).join(' · ')}</p>}
-      </div>
-
-      <div className="card">
-        <h2 style={{ marginBottom: 6 }}>🔥 Inscriptions depuis la pub (/essai)</h2>
-        <p>Commerçants qualifiés : compte ouvert automatiquement. À appeler pour installer leurs articles.</p>
-        <button type="button" className="btn sec" style={{ marginTop: 8 }} onClick={chargerEssais}>Voir les inscriptions</button>
-        {essais && (essais.length === 0 ? <p style={{ marginTop: 10 }}>Aucune inscription pour l'instant.</p> : essais.map(x => (
-          <div key={x.id} style={{ marginTop: 10, padding: 12, borderRadius: 12, background: !x.qualifie ? '#f3f3f3' : x.articles_saisis ? '#eaf7ee' : '#fff4d6' }}>
-            <b>{x.entreprise}</b> · {x.responsable} · {new Date(x.date).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}<br />
-            {x.type} · {{ moins_20: '< 20 articles', '20_100': '20 à 100 articles', plus_100: '> 100 articles' }[x.articles]} · prix : {{ oui: 'OK', essayer: 'veut essayer', non: 'non' }[x.prix]}<br />
-            {x.qualifie ? <>Code <b>{x.code}</b> · {x.articles_saisis ? `✅ ${x.articles_saisis} article(s) saisis` : '⏳ aucun article : à appeler'}</> : '❌ Non qualifié, pas de compte'}
-            <a className="btn petit" style={{ marginTop: 8 }} href={`https://wa.me/${x.whatsapp}?text=${encodeURIComponent(`Bonjour ${x.responsable}, c'est Mike de My automation. Votre essai gratuit est ouvert. Je vous appelle pour installer vos articles avec vous, quand êtes-vous disponible ?`)}`} target="_blank" rel="noreferrer">💬 WhatsApp {x.whatsapp}</a>
-          </div>)))}
       </div>
 
       <div className="card">
