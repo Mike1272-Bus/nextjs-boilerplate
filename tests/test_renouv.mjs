@@ -43,8 +43,8 @@ t('isolation : entreprise B sans réglage inchangée', stock(B.a1, B.bq) === sB 
 t('isolation : boutique Kenya sans réglage inchangée', stock(A.a1, bq2) === s2);
 t('ce n\'est pas une vente (caisse du jour inchangée)', (await A.p('tableau')).aujourdhui.total === venteAvant);
 t('ni une réception confirmée', SQL(`select count(*) from mouvements where entreprise_id='${A.eid}' and type='reception'`) === '0');
-const h = (await A.p('historique')).mouvements.find(m => m.type === 'renouvellement');
-t('visible dans l\'historique du stock', h && h.quantite_avant === 30 && h.quantite_apres === 240 && h.source === 'systeme');
+const h = (await A.p('historique')).mouvements.find(m => m.type === 'renouvellement' && m.article_id === A.a1);
+t('visible dans l\'historique du stock', h && h.quantite_avant === 30 && h.quantite_apres === 240 && h.source === 'systeme', JSON.stringify(h));
 
 // Exécutions concurrentes (pg_cron + Vercel en même temps) : jour +1
 SQL(`update stocks set quantite = 50 where article_id='${A.a1}' and boutique_id='${A.bq}'`);
