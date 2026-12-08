@@ -262,11 +262,11 @@ const actions = {
   },
   async rapport(sb, b) {
     const { u, e } = await session(sb); patron(u);
-    return { rapport: await construireRapport(sb, e, b.periode === 'semaine' ? 'semaine' : 'jour') };
+    return { rapport: await construireRapport(sb, e, ['semaine', 'mois'].includes(b.periode) ? b.periode : 'jour') };
   },
   async rapport_envoyer(sb, b) {
     const { u, e } = await session(sb); patron(u);
-    const r = await construireRapport(sb, e, b.periode === 'semaine' ? 'semaine' : 'jour');
+    const r = await construireRapport(sb, e, ['semaine', 'mois'].includes(b.periode) ? b.periode : 'jour');
     const texte = texteRapport(e, r);
     const res = await envoyerWhatsApp(e.whatsapp_patron, texte);
     return { envoye: res.ok, texte };

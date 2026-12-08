@@ -63,6 +63,30 @@ function Articles({ me, notif, retour }) {
   </>);
 }
 
+// Classement des vendeurs / serveurs : pour primer celui qui vend le plus et repérer le service de nuit
+function ClassementVendeurs({ r, d, periode }) {
+  const max = Math.max(1, ...r.serveurs.map(v => v.total));
+  const nuitTotal = r.serveurs.reduce((s, v) => s + v.nuit, 0);
+  const champion = r.serveurs[0]?.total > 0 ? r.serveurs[0] : null;
+  const roiNuit = nuitTotal > 0 ? [...r.serveurs].sort((a, b) => b.nuit - a.nuit)[0] : null;
+  return (
+    <div className="card classement">
+      <h2>Classement des vendeurs</h2>
+      <p className="muted">{periode === 'jour' ? 'Aujourd\'hui' : periode === 'mois' ? 'Sur 30 jours' : 'Sur 7 jours'}, selon le montant vendu par chacun.</p>
+      {champion && <div className="champion"><span className="medaille">1</span><div className="t"><small>À primer</small><b>{champion.nom}</b><span>{money(champion.total, d)} · {champion.nb} article(s)</span></div></div>}
+      <div className="list">{r.serveurs.map((v, i) => (
+        <div key={v.id} className="item">
+          <span className={'rang' + (i < 3 && v.total > 0 ? ' top' : '')}>{i + 1}</span>
+          <div className="t"><b>{v.nom}</b>
+            <small>{v.total > 0 ? `${v.nb} article(s) · ${v.ventes} vente(s)${v.nuit > 0 ? ` · nuit ${money(v.nuit, d)}` : ''}` : 'Aucune vente sur la période'}</small>
+            <span className="jauge"><i style={{ width: `${v.total ? Math.max(3, v.total / max * 100) : 0}%` }} /></span></div>
+          <div className={'qte' + (v.total ? '' : ' zero')}>{money(v.total, d)}</div>
+        </div>))}</div>
+      {roiNuit && <p className="muted" style={{ marginTop: 10 }}>Service de nuit (0h à 6h) : <b>{roiNuit.nom}</b> a vendu le plus, avec {money(roiNuit.nuit, d)}.</p>}
+    </div>
+  );
+}
+
 function Rapport({ me, notif, retour }) {
   const [periode, setPeriode] = useState('jour'); const [r, setR] = useState(null);
   const d = me.entreprise.devise;
@@ -72,10 +96,11 @@ function Rapport({ me, notif, retour }) {
   return (<>
     <Bar titre="Compte rendu" retour={retour} />
     <div className="page">
-      <div className="tabs noprint"><button className={periode === 'jour' ? 'on' : ''} onClick={() => setPeriode('jour')}>Aujourd'hui</button><button className={periode === 'semaine' ? 'on' : ''} onClick={() => setPeriode('semaine')}>7 derniers jours</button></div>
+      <div className="tabs noprint"><button className={periode === 'jour' ? 'on' : ''} onClick={() => setPeriode('jour')}>Aujourd'hui</button><button className={periode === 'semaine' ? 'on' : ''} onClick={() => setPeriode('semaine')}>7 jours</button><button className={periode === 'mois' ? 'on' : ''} onClick={() => setPeriode('mois')}>30 jours</button></div>
       {!r ? <p className="empty">Chargement…</p> : <>
-        <div className="card"><div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}><LogoBoutique me={me} t={40} /><b>{me.entreprise.nom}</b></div><p className="muted">Ventes {periode === 'jour' ? 'du jour' : 'des 7 derniers jours'}</p><p className="big">{money(r.total, d)}</p>{best && best.total > 0 && <p className="muted">Meilleure boutique : <b>{best.nom}</b></p>}</div>
+        <div className="card"><div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}><LogoBoutique me={me} t={40} /><b>{me.entreprise.nom}</b></div><p className="muted">Ventes {periode === 'jour' ? 'du jour' : periode === 'mois' ? 'des 30 derniers jours' : 'des 7 derniers jours'}</p><p className="big">{money(r.total, d)}</p>{best && best.total > 0 && <p className="muted">Meilleure boutique : <b>{best.nom}</b></p>}</div>
         <div className="card"><h2>Par boutique</h2><div className="list">{r.parBoutique.map(b => <div key={b.id} className="item"><div className="t"><b>{b.nom}</b><small>{b.nb} article(s) vendu(s)</small><span className="jauge"><i style={{ width: `${r.total ? Math.max(3, b.total / Math.max(...r.parBoutique.map(x => x.total)) * 100) : 3}%` }} /></span></div><div className="qte">{money(b.total, d)}</div></div>)}</div></div>
+        {r.serveurs && r.serveurs.length > 0 && <ClassementVendeurs r={r} d={d} periode={periode} />}
         {r.meilleurs.length > 0 && <div className="card"><h2>Les plus vendus</h2><div className="list">{r.meilleurs.map(m => <div key={m.nom} className="item"><div className="t"><b>{m.nom}</b></div><div className="qte">{m.quantite}</div></div>)}</div></div>}
         <div className="card"><h2>À commander</h2>{r.bas.length ? <div className="list">{r.bas.map((b, i) => <div key={i} className="item"><div className="t"><b>{b.article}</b><small>{b.boutique}</small></div><div className="qte bas">{b.quantite}</div></div>)}</div> : <p className="muted">Aucune rupture.</p>}</div>
         <div className="row noprint"><button className="btn sec" onClick={() => window.print()}>Enregistrer en PDF</button><button className="btn" onClick={envoyer}>Envoyer sur WhatsApp</button></div>

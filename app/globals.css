@@ -286,3 +286,13 @@ input::placeholder,textarea::placeholder{color:#8f94a0}
 .gros-vendre .rond-p{width:56px;height:56px;border-radius:50%;background:var(--noir);color:var(--citron);display:grid;place-items:center;flex:none}
 .gros-vendre>svg:last-child{margin-left:auto}
 .caisse .corps-c{padding-right:18px}
+/* Classement des vendeurs */
+.classement .champion{display:flex;align-items:center;gap:14px;background:var(--citron);color:var(--sur-citron);border-radius:var(--r-m);padding:14px;margin:12px 0 6px}
+.classement .champion .medaille{width:48px;height:48px;border-radius:50%;background:var(--noir);color:var(--citron);display:grid;place-items:center;font-size:22px;font-weight:700;flex:none}
+.classement .champion small{display:block;font-size:12.5px;font-weight:600}
+.classement .champion b{display:block;font-size:20px;font-weight:700}
+.classement .champion span{font-size:13.5px}
+.classement .rang{width:30px;height:30px;border-radius:50%;background:var(--fond);display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
+.classement .rang.top{background:var(--noir);color:#fff}
+.classement .item .qte{min-width:auto;padding:0 12px}
+.classement .item .t small{white-space:normal}

@@ -1,0 +1,21 @@
+import { entreprise, client, t, SQL, sfx, bilan } from './tests.mjs';
+const A = await entreprise('CV' + sfx, 'Bar Kiesse test');
+await A.p('inventaire', { boutique_id: A.bq, article_id: A.a1, quantite: 500 });
+for (const [n, pin] of [['Jojo', '4441'], ['Benz', '4442'], ['Dodo', '4443']]) await A.p('utilisateur_save', { nom: n, role: 'vendeur', pin, boutique_id: A.bq });
+const v1 = client(); await v1('login', { code: A.code, nom: 'Jojo', pin: '4441' });
+const v2 = client(); await v2('login', { code: A.code, nom: 'Benz', pin: '4442' });
+for (let i = 0; i < 3; i++) await v1('mouvement', { boutique_id: A.bq, article_id: A.a1, type: 'vente', quantite: 2 });
+await v2('mouvement', { boutique_id: A.bq, article_id: A.a1, type: 'vente', quantite: 5 });
+// la vente de Benz a eu lieu à 3h du matin (heure de Lubumbashi = 1h UTC), il y a 2 jours
+SQL(`update mouvements set created_at = date_trunc('day', now()) - interval '2 days' + interval '1 hour' where id = (select id from mouvements where boutique_id='${A.bq}' and type='vente' order by created_at desc limit 1)`);
+const r = (await A.p('rapport', { periode: 'mois' })).rapport;
+const s = r.serveurs; console.log(JSON.stringify(s.map(x => [x.nom, x.total, x.nb, x.nuit])));
+t('Jojo premier (12 000)', s[0].nom === 'Jojo' && s[0].total === 12000);
+t('Benz deuxième (5 articles)', s[1].nom === 'Benz' && s[1].nb === 5);
+t('vente de 3h comptée en nuit pour Benz', s[1].nuit === s[1].total);
+t('Dodo visible avec 0 vente', s.some(x => x.nom === 'Dodo' && x.total === 0));
+t('le patron sans vente absent', !s.some(x => x.role === 'patron'));
+const rj = (await A.p('rapport', { periode: 'jour' })).rapport;
+t('jour : vente de Benz (il y a 2 jours) exclue', rj.serveurs.find(x => x.nom === 'Benz').total === 0);
+const e = await v1('rapport', { periode: 'mois' }); t('vendeur ne voit pas le classement', e._status === 403);
+process.exit(bilan());
