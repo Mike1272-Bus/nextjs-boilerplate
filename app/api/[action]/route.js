@@ -595,6 +595,60 @@ const actions = {
     notifierN8n('inscription', { code: '', nom: d.entreprise, whatsapp_patron: d.whatsapp }, { responsable: d.responsable, articles: d.articles.length, clientes: d.clientes.length });
     return { id: data.id };
   },
+  // ---------- Page /essai : inscription en libre-service avec tri automatique ----------
+  // Commerçant qualifié → compte ouvert tout de suite (7 jours d'essai). Sinon → noté, pas de compte.
+  async essai_inscrire(sb, b) {
+    if (b.site) return { qualifie: false }; // piège à robots
+    const t = (v, n = 80) => txt(v, n);
+    const TYPES = { boutique: 'Boutique / alimentation', depot: 'Dépôt / grossiste', bar: 'Bar / restaurant / terrasse', cosmetique: 'Cosmétiques / pharmacie', habits: 'Habits / chaussures', autre: 'Autre commerce', aucun: 'Pas de commerce' };
+    const d = { source: 'essai', entreprise: t(b.entreprise), responsable: t(b.responsable, 60), whatsapp: normTel(b.whatsapp),
+      type: TYPES[b.type] ? b.type : '', articles: ['moins_20', '20_100', 'plus_100'].includes(b.articles) ? b.articles : '',
+      prix: ['oui', 'essayer', 'non'].includes(b.prix) ? b.prix : '', ville: 'Lubumbashi' };
+    if (!d.entreprise || !d.responsable || d.whatsapp.length < 11) throw new Erreur('Indiquez le nom de votre commerce, votre nom et votre numéro WhatsApp.');
+    if (!d.type || !d.articles || !d.prix) throw new Erreur('Répondez aux 3 questions pour continuer.');
+    d.type_libelle = TYPES[d.type];
+    const qualifie = d.type !== 'aucun' && d.prix !== 'non';
+    if (!qualifie) {
+      await sb.from('inscriptions').insert({ donnees: { ...d, qualifie: false }, statut: 'refusee' });
+      return { qualifie: false };
+    }
+    // Un seul essai par numéro
+    const { data: deja } = await sb.from('entreprises').select('code').eq('whatsapp_patron', d.whatsapp).limit(1);
+    if (deja?.length) throw new Erreur('Ce numéro a déjà un compte My automation. Écrivez-nous sur WhatsApp pour le retrouver.', 409);
+    // Code de connexion : tiré du nom du commerce, unique
+    const GEN = new Set(['BOUTIQUE', 'DEPOT', 'ETS', 'ETABLISSEMENT', 'ETABLISSEMENTS', 'ALIMENTATION', 'BAR', 'RESTAURANT', 'TERRASSE', 'CHEZ', 'LA', 'LE', 'LES', 'DE', 'DU', 'DES', 'MAISON', 'SARL', 'SNC', 'MAGASIN', 'SHOP', 'STORE']);
+    const mots = d.entreprise.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+    const base = ((mots.filter(m => !GEN.has(m)).join('') || mots.join('')) || 'BOUTIQUE').slice(0, 8);
+    let code = base;
+    for (let i = 0; i < 20; i++) {
+      const { data: x } = await sb.from('entreprises').select('id').eq('code', code).maybeSingle();
+      if (!x) break;
+      code = base.slice(0, 6) + String(Math.floor(10 + Math.random() * 90));
+    }
+    const pin = String(Math.floor(1000 + Math.random() * 9000));
+    const { data: e, error } = await sb.from('entreprises').insert({ code, nom: d.entreprise, devise: 'FC', modules: ['stock', 'arrivage'], whatsapp_patron: d.whatsapp, rapport: 'soir',
+      couleur: '#2f55ff', couleur2: '#5c7bff', frais_installation: 0, montant_mensuel: 10, installation_payee: true, installation_payee_le: aujourdhui(),
+      abonnement_actif: true, abonnement_fin: ajouterJours(aujourdhui(), ESSAI_JOURS) }).select(CHAMPS_ADMIN).single();
+    if (error) throw new Erreur(error.code === '23505' ? 'Réessayez dans un instant.' : error.message);
+    await sb.from('boutiques').insert({ nom: d.entreprise, entreprise_id: e.id });
+    await sb.from('utilisateurs').insert({ entreprise_id: e.id, nom: d.responsable, role: 'patron', pin_hash: hashPin(pin) });
+    await sb.from('inscriptions').insert({ donnees: { ...d, qualifie: true, code }, statut: 'validee', entreprise_id: e.id });
+    const lien = 'https://nextjs-boilerplate-sepia-gamma-17.vercel.app';
+    envoyerWhatsApp(d.whatsapp, `Bienvenue sur My automation, ${d.responsable}.\n\nVotre essai gratuit de 7 jours commence aujourd'hui.\n\nApplication : ${lien}\nCode de l'entreprise : ${code}\nVotre nom : ${d.responsable}\nCode PIN : ${pin}\n\nMike vous appelle pour installer vos articles.`).catch(() => {});
+    notifierN8n('prospect_chaud', e, { responsable: d.responsable, type: d.type_libelle, articles: d.articles, prix: d.prix, essai_fin: e.abonnement_fin });
+    return { qualifie: true, code, pin, nom: d.responsable, essai_fin: e.abonnement_fin };
+  },
+
+  // Inscriptions venues de la page /essai : prospects chauds à appeler, et refus
+  async admin_essais(sb, b) {
+    admin(b);
+    const { data } = await sb.from('inscriptions').select('id,donnees,statut,entreprise_id,created_at').eq('donnees->>source', 'essai').order('created_at', { ascending: false }).limit(40);
+    const ids = (data || []).map(x => x.entreprise_id).filter(Boolean);
+    const { data: arts } = ids.length ? await sb.from('articles').select('entreprise_id').in('entreprise_id', ids) : { data: [] };
+    const nb = {}; (arts || []).forEach(a => { nb[a.entreprise_id] = (nb[a.entreprise_id] || 0) + 1; });
+    return { essais: (data || []).map(x => ({ id: x.id, date: x.created_at, qualifie: !!x.donnees.qualifie, code: x.donnees.code || null, entreprise: x.donnees.entreprise,
+      responsable: x.donnees.responsable, whatsapp: x.donnees.whatsapp, type: x.donnees.type_libelle, articles: x.donnees.articles, prix: x.donnees.prix, articles_saisis: nb[x.entreprise_id] || 0 })) };
+  },
   async admin_inscriptions(sb, b) {
     admin(b);
     const { data } = await sb.from('inscriptions').select('id,donnees,statut,created_at').eq('statut', 'nouvelle').order('created_at', { ascending: false }).limit(30);

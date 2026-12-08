@@ -13,6 +13,13 @@ export async function GET(req) {
   const { data: entreprises } = await sb.from('entreprises').select('*');
   const auj = new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10);
   let envoyes = 0;
+  // Essais ouverts depuis la page /essai il y a 24 à 48 h sans aucun article : Mike doit appeler
+  const { data: recents } = await sb.from('inscriptions').select('donnees,entreprise_id,created_at').eq('donnees->>source', 'essai').eq('statut', 'validee')
+    .lt('created_at', new Date(Date.now() - 24 * 3600e3).toISOString()).gte('created_at', new Date(Date.now() - 48 * 3600e3).toISOString());
+  for (const x of recents || []) {
+    const { count } = await sb.from('articles').select('id', { count: 'exact', head: true }).eq('entreprise_id', x.entreprise_id);
+    if (!count) await notifierN8n('essai_a_appeler', { id: x.entreprise_id, code: x.donnees.code, nom: x.donnees.entreprise, whatsapp_patron: x.donnees.whatsapp }, { responsable: x.donnees.responsable, type: x.donnees.type_libelle });
+  }
   for (const e of entreprises || []) {
     // Suivi de l'abonnement envoyé chaque soir à n8n (relances de paiement)
     // Installation pas encore payée : Mike gère lui-même, pas de relance automatique
