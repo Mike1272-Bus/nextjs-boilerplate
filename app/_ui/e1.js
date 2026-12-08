@@ -101,13 +101,13 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger }
             <div className="sc"><span>Le plus vendu</span><b>{t.top ? `${t.top.nom} (${t.top.quantite})` : '—'}</b></div>
           </div>
           </div>
-          <button className="poignee" onClick={() => ouvrir('vente')} aria-label="Nouvelle vente"><Icone n="plus" t={22} /><span>Vendre</span></button>
         </section>
       ) : <div className="squelette" style={{ height: 230, opacity: .25 }} aria-busy="true" />)}
     </header>
     <div className="page">
+      {md.includes('stock') && <button className="gros-vendre" onClick={() => ouvrir('vente')}><span className="rond-p"><Icone n="panier" t={24} /></span>Nouvelle vente<Icone n="plus" t={24} /></button>}
       <nav className="actions-rondes" aria-label="Actions rapides">
-        {[md.includes('stock') && ['vente', 'panier', 'Vendre', 1], md.includes('stock') && ['reception', 'reception', 'Réception'], md.includes('stock') && ['stock', 'stock', 'Stock'], md.includes('arrivage') && ['arrivage', 'arrivage', 'Arrivage'], md.includes('arrivage') && !md.includes('stock') && ['clients', 'clients', 'Clients'], p && ['rapport', 'rapport', 'Rapport']].filter(Boolean).slice(0, 5).map(([id, ic, l, fort]) =>
+        {[md.includes('stock') && ['reception', 'reception', 'Réception'], md.includes('stock') && ['stock', 'stock', 'Stock'], md.includes('arrivage') && ['arrivage', 'arrivage', 'Arrivage'], md.includes('arrivage') && ['clients', 'clients', 'Clients'], p && ['rapport', 'rapport', 'Rapport']].filter(Boolean).slice(0, 5).map(([id, ic, l, fort]) =>
           <button key={id} className={fort ? 'fort' : ''} onClick={() => ouvrir(id)}><span className="cercle"><Icone n={ic} t={24} /></span>{l}</button>)}
       </nav>
       <CaisseBandeau sup={sup} ouvrir={ouvrirControle} />

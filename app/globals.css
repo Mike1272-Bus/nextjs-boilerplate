@@ -279,3 +279,10 @@ input::placeholder,textarea::placeholder{color:#8f94a0}
 .choix-image .apercu img{width:100%;height:100%;object-fit:cover;display:block}
 .choix-image .t{flex:1;min-width:0}.choix-image .t b{display:block;font-size:16px;font-weight:700}.choix-image .t small{display:block;color:var(--gris);font-size:13px}
 .choix-image .row .btn{min-height:42px}
+
+/* Gros bouton Vendre, entre la carte de la caisse et les actions rondes */
+.gros-vendre{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;border:0;border-radius:999px;padding:8px 22px 8px 8px;background:var(--citron);color:var(--sur-citron);font-size:21px;font-weight:700;text-align:left;box-shadow:0 14px 26px -16px color-mix(in srgb,var(--noir) 70%,transparent);transition:transform .12s var(--ease)}
+.gros-vendre:active{transform:scale(.98)}
+.gros-vendre .rond-p{width:56px;height:56px;border-radius:50%;background:var(--noir);color:var(--citron);display:grid;place-items:center;flex:none}
+.gros-vendre>svg:last-child{margin-left:auto}
+.caisse .corps-c{padding-right:18px}
