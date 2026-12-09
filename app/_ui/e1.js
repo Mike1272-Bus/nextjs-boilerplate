@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { api, money, Bar, useArticles, ChoixBoutique, boutiqueDefaut, Cherche, Vide, unite } from './base';
-import { Feuille, Compteur, Barres, m } from './anim';
-import { Icone } from './icones';
+import { Feuille, Compteur, Barres, AireSemaine, m } from './anim';
+import { Icone, Icone3D } from './icones';
 import { Boutique, Caisse, Cartons, Annonce } from './illus';
 import { CaisseBandeau } from './supervision';
 import { Avatar, FeuilleProfil } from './profil';
@@ -38,6 +38,13 @@ function Login({ onOk }) {
   );
 }
 
+// Anneau : aujourd'hui comparé à hier
+function Anneau({ v }) {
+  const r = 34, c = 2 * Math.PI * r, part = v === null ? 0 : Math.max(.04, Math.min(1, (100 + v) / 200));
+  return <div className="anneau"><svg viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r={r} className="fond-a" /><circle cx="42" cy="42" r={r} className="val-a" strokeDasharray={`${c * part} ${c}`} transform="rotate(-90 42 42)" /></svg>
+    <div className="anneau-t"><b>{v === null ? '—' : `${v >= 0 ? '+' : ''}${v}%`}</b><small>vs hier</small></div></div>;
+}
+
 // Petite courbe des 7 jours (carte noire)
 function Courbe({ serie }) {
   const W = 140, H = 46, max = Math.max(1, ...serie.map(x => x.total));
@@ -49,7 +56,7 @@ function Courbe({ serie }) {
 }
 
 function Raccourci({ ic, titre, s, onClick, ton }) {
-  return <button className="raccourci" onClick={onClick}><span className={'pastille' + (ton ? ' ' + ton : '')}><Icone n={ic} t={21} /></span><span className="t"><b>{titre}</b><small>{s}</small></span><Icone n="chevron" t={18} className="chev" /></button>;
+  return <button className="raccourci" onClick={onClick}><span className={'pastille' + (ton ? ' ' + ton : '')}><Icone3D n={ic} t={28} /></span><span className="t"><b>{titre}</b><small>{s}</small></span><Icone n="chevron" t={18} className="chev" /></button>;
 }
 
 // Liste des écrans secondaires (accueil + onglet « Plus »)
@@ -105,10 +112,10 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger }
       ) : <div className="squelette" style={{ height: 230, opacity: .25 }} aria-busy="true" />)}
     </header>
     <div className="page">
-      {md.includes('stock') && <button className="gros-vendre" onClick={() => ouvrir('vente')}><span className="rond-p"><Icone n="panier" t={24} /></span>Nouvelle vente<Icone n="plus" t={24} /></button>}
+      {md.includes('stock') && <button className="gros-vendre" onClick={() => ouvrir('vente')}><span className="rond-p"><Icone3D n="vente" t={38} /></span>Nouvelle vente<Icone n="plus" t={24} /></button>}
       <nav className="actions-rondes" aria-label="Actions rapides">
         {[md.includes('stock') && ['reception', 'reception', 'Réception'], md.includes('stock') && ['stock', 'stock', 'Stock'], md.includes('arrivage') && ['arrivage', 'arrivage', 'Arrivage'], md.includes('arrivage') && ['clients', 'clients', 'Clients'], p && ['rapport', 'rapport', 'Rapport']].filter(Boolean).slice(0, 5).map(([id, ic, l, fort]) =>
-          <button key={id} className={fort ? 'fort' : ''} onClick={() => ouvrir(id)}><span className="cercle"><Icone n={ic} t={24} /></span>{l}</button>)}
+          <button key={id} className={fort ? 'fort' : ''} onClick={() => ouvrir(id)}><span className="cercle"><Icone3D n={ic} t={34} /></span>{l}</button>)}
       </nav>
       <CaisseBandeau sup={sup} ouvrir={ouvrirControle} />
       {bandeau && <div className="card" style={{ background: reste <= 2 ? 'var(--orange-f)' : 'var(--citron-f)', boxShadow: 'none' }}>
@@ -116,27 +123,22 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger }
         <span className="muted">Ensuite : {me.entreprise.montant_mensuel} $ par mois pour garder l'application active. Vos données restent en sécurité.</span>
         {p && reste <= 3 && <a className="btn petit" style={{ marginTop: 10 }} href={`https://wa.me/243831710181?text=${encodeURIComponent(`Bonjour Mike, je veux continuer My automation pour ${me.entreprise.nom} (${me.entreprise.montant_mensuel} $ par mois).`)}`} target="_blank" rel="noreferrer">Continuer : payer sur WhatsApp</a>}
       </div>}
-      {t && <div className="mini-stats">
-        <div className="mini citron">
-          <div className="mh"><span><Icone n={evol !== null && evol < 0 ? 'baisse' : 'hausse'} t={15} />Vs hier</span></div>
-          <b className="mv">{evol === null ? '—' : `${evol >= 0 ? '+' : ''}${evol} %`}</b>
-          <small>{evol === null ? 'Pas encore de ventes hier pour comparer.' : evol >= 0 ? 'Vous vendez plus qu\'hier.' : 'Moins qu\'hier pour le moment.'}</small>
-          <div className="points" aria-label={`${t.serie.filter(x => x.total > 0).length} jours avec des ventes sur 7`}>{t.serie.map(x => <i key={x.date} className={x.total > 0 ? 'on' : ''} />)}</div>
-          <small className="pl">{t.serie.filter(x => x.total > 0).length} jours sur 7 avec des ventes</small>
+      {t && <section className="perf" aria-label="Performance">
+        <Anneau v={evol} />
+        <div className="perf-t">
+          <span className="perf-l">{evol === null ? 'Pas encore de comparaison' : evol >= 0 ? 'Mieux qu\'hier' : 'Moins qu\'hier pour l\'instant'}</span>
+          <b className="perf-v">{money(Math.round(t.semaine), d)}</b>
+          <span className="perf-l">sur 7 jours · {t.serie.filter(x => x.total > 0).length} jours avec des ventes</span>
+          <div className="perf-j">{t.serie.map(x => <i key={x.date} className={x.total > 0 ? 'on' : ''} />)}</div>
         </div>
-        <div className="mini noir">
-          <div className="mh"><span>7 derniers jours</span></div>
-          <b className="mv">{money(Math.round(t.semaine), d)}</b>
-          <Courbe serie={t.serie} />
-        </div>
-      </div>}
+      </section>}
       {t && <section className="graph" aria-label="Ventes des 7 derniers jours">
         <div className="haut"><b>Cette semaine</b><span>{money(Math.round(t.semaine), d)}</span></div>
-        <Barres serie={t.serie} aujourdhui={auj.date} format={v => money(Math.round(v), d)} />
+        <AireSemaine serie={t.serie} aujourdhui={auj.date} format={v => money(Math.round(v), d)} />
       </section>}
       {md.includes('arrivage') && <button className="action-vente" onClick={() => ouvrir('arrivage')}>
         <span className="tx"><span className="plus"><Icone n="arrivage" t={20} /></span><b>Nouvel arrivage</b><small>Prévenir vos clients sur WhatsApp</small></span>
-        <Annonce className="ill" />
+        <img className="ill-3d" src="/i3d/arrivage-grand.webp" alt="" width="128" height="128" />
       </button>}
       <div className="titre-section"><h2>Raccourcis</h2></div>
       <div className="liste">{raccourcis(me).map(([id, ic, ti, s, ton]) => <Raccourci key={id} ic={ic} titre={ti} s={s} ton={ton} onClick={() => ouvrir(id)} />)}</div>

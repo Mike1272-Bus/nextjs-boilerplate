@@ -2,18 +2,18 @@
    Fond gris clair, cartes blanches plates, une carte noire pour l'argent, le bleu du client en accent.
    --bleu / --bleu2 = couleurs choisies par My automation pour chaque client */
 :root{
-  --bleu:#2f55ff;--bleu2:#5c7bff;
-  --citron:#c6ee3e;--citron-f:#f1fbc9;--sur-citron:#111a4d;--citron-t:#4a5c00;
-  --noir:#1b2a9c;--noir2:#2637b4;--noir-doux:#bcc6ff;
+  --bleu:#0019dd;--bleu2:#4d63f2;
+  --citron:#5ee8b8;--citron-f:#dcf9ee;--sur-citron:#00117a;--citron-t:#0b6b4c;
+  --noir:#0019dd;--noir2:#1f38ea;--noir-doux:#c3cbff;
   --clair:color-mix(in srgb,var(--bleu) 15%,#fff);
   --profond:var(--noir);
   --fond:#ebeef7;--surface:#fff;--surface2:var(--clair);--ligne:#e3e5ea;--ligne-input:#7d8290;
-  --encre:#111a4d;--texte:#111a4d;--gris:#5d626e;--sur-bleu:#fff;--sur-bleu-doux:#b9bdc7;
+  --encre:#0d1650;--texte:#0d1650;--gris:#5d626e;--sur-bleu:#fff;--sur-bleu-doux:#b9bdc7;
   --vert:#0e7a43;--vert-f:#e2f4e9;--orange:#b04a06;--orange-f:#fcecdd;--rouge:#c22a2f;--rouge-f:#fce6e6;
   --teinte:var(--clair);
   --ombre:none;
   --ombre-haute:0 24px 40px -26px rgba(17,26,90,.55);
-  --police:'Itim',system-ui,-apple-system,Roboto,sans-serif;
+  --police:'DM Sans',system-ui,-apple-system,Roboto,sans-serif;
   --chiffres:var(--police);--corps:var(--police);
   --r-l:26px;--r-m:20px;--r-s:14px;
   --ease:cubic-bezier(.16,1,.3,1);
@@ -54,7 +54,7 @@ a{color:var(--bleu);text-underline-offset:3px}
 .sc span{font-size:12px;font-weight:500;color:var(--noir-doux)}
 .sc b{font-size:16.5px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sc.alerte b{color:var(--citron)}
-button.sc:active{background:#3043c4}
+button.sc:active{background:#2c44ee}
 
 /* Rangée d'actions rondes */
 .actions-rondes{display:flex;justify-content:space-between;gap:6px;padding:4px 2px 0}
@@ -236,7 +236,7 @@ input::placeholder,textarea::placeholder{color:#8f94a0}
 
 /* Connexion */
 .login{max-width:480px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
-.login .haut{background:#214afd;color:#fff;margin:calc(10px + env(safe-area-inset-top)) 10px 0;padding:18px 20px 60px;border-radius:32px;position:relative;overflow:hidden;isolation:isolate}
+.login .haut{background:#011add;color:#fff;margin:calc(10px + env(safe-area-inset-top)) 10px 0;padding:18px 20px 60px;border-radius:32px;position:relative;overflow:hidden;isolation:isolate}
 .login .marque{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px}
 .login .marque .logo{width:40px;height:40px;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
 .login .haut .illus-img{display:block;width:100%;max-width:330px;height:auto;margin:4px auto 0}
@@ -296,3 +296,35 @@ input::placeholder,textarea::placeholder{color:#8f94a0}
 .classement .rang.top{background:var(--noir);color:#fff}
 .classement .item .qte{min-width:auto;padding:0 12px}
 .classement .item .t small{white-space:normal}
+
+/* Icônes en relief */
+.i3d{display:block;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(0,17,122,.18))}
+.actions-rondes .cercle{width:62px;height:62px}
+.gros-vendre .rond-p{background:#fff}
+.pastille .i3d{filter:none}
+.pastille{background:#fff;box-shadow:inset 0 0 0 1px var(--ligne)}
+
+/* Carte performance : anneau + total de la semaine */
+.perf{display:flex;align-items:center;gap:16px;background:var(--noir);color:#fff;border-radius:64px 30px 30px 64px;padding:12px 18px 12px 12px;position:relative;overflow:hidden}
+.perf::after{content:'';position:absolute;right:-40px;top:-50px;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,rgba(94,232,184,.35),transparent 70%)}
+.anneau{position:relative;width:104px;height:104px;flex:none;background:var(--noir2);border-radius:50%}
+.anneau svg{width:100%;height:100%}
+.anneau .fond-a{fill:none;stroke:rgba(255,255,255,.14);stroke-width:9}
+.anneau .val-a{fill:none;stroke:var(--citron);stroke-width:9;stroke-linecap:round;transition:stroke-dasharray .8s var(--ease)}
+.anneau-t{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.anneau-t b{font-size:21px;font-weight:700;letter-spacing:-.02em}.anneau-t small{font-size:11px;color:var(--noir-doux)}
+.perf-t{display:flex;flex-direction:column;gap:2px;min-width:0;position:relative;z-index:1}
+.perf-l{font-size:12.5px;color:var(--noir-doux)}
+.perf-v{font-size:26px;font-weight:700;letter-spacing:-.03em;white-space:nowrap}
+.perf-j{display:flex;gap:5px;margin-top:6px}.perf-j i{width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.18)}.perf-j i.on{background:var(--citron)}
+
+/* Graphique de la semaine : aire lissée */
+.aire{width:100%;height:auto;display:block;overflow:visible}
+.aire .grille{stroke:var(--ligne);stroke-dasharray:3 5}
+.aire .ligne{fill:none;stroke:var(--bleu);stroke-width:3;stroke-linecap:round}
+.aire .guide{stroke:var(--bleu);stroke-width:1.5;stroke-dasharray:3 4;opacity:.5}
+.aire .pt{fill:#fff;stroke:var(--bleu);stroke-width:2}
+.aire .pt-auj{fill:var(--citron);stroke:var(--bleu);stroke-width:3}
+.aire .bulle{fill:var(--noir)}.aire .bulle-t{fill:#fff;font-size:11.5px;font-weight:700;font-family:var(--police)}
+.aire .jour{fill:var(--gris);font-size:11px;font-weight:500;font-family:var(--police)}.aire .jour.auj{fill:var(--encre);font-weight:700}
+.action-vente .ill-3d{width:118px;height:118px;flex:none;margin:-6px -4px -10px 0;transform:rotate(-8deg);filter:drop-shadow(0 10px 14px rgba(0,17,122,.25))}

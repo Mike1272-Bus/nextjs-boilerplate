@@ -1,6 +1,8 @@
 import './globals.css';
 import './extra.css';
-import '@fontsource/itim/400.css';
+import '@fontsource/dm-sans/400.css';
+import '@fontsource/dm-sans/500.css';
+import '@fontsource/dm-sans/700.css';
 
 export const metadata = {
   title: 'My automation',

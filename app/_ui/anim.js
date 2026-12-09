@@ -92,4 +92,32 @@ export function Barres({ serie, aujourdhui, format }) {
   );
 }
 
+// Courbe de la semaine : aire lissée, grille légère, le jour d'aujourd'hui repéré par une bulle
+export function AireSemaine({ serie, aujourdhui, format }) {
+  const W = 320, H = 150, P = 10, max = Math.max(1, ...serie.map(x => x.total));
+  const J = ['di', 'lu', 'ma', 'me', 'je', 've', 'sa'];
+  const pts = serie.map((x, i) => [P + i * (W - 2 * P) / (serie.length - 1), H - 22 - (x.total / max) * (H - 56)]);
+  let d = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[Math.max(0, i - 1)], [x1, y1] = pts[i], [x2, y2] = pts[i + 1], [x3, y3] = pts[Math.min(pts.length - 1, i + 2)];
+    const bas = H - 22, c1 = Math.min(bas, y1 + (y2 - y0) / 6), c2 = Math.min(bas, y2 - (y3 - y1) / 6);
+    d += ` C${(x1 + (x2 - x0) / 6).toFixed(1)} ${c1.toFixed(1)} ${(x2 - (x3 - x1) / 6).toFixed(1)} ${c2.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+  }
+  const ia = serie.findIndex(x => x.date === aujourdhui), [ax, ay] = pts[ia >= 0 ? ia : pts.length - 1];
+  const bulle = format ? format(serie[ia >= 0 ? ia : serie.length - 1].total) : '';
+  const bw = Math.max(64, bulle.length * 6.6 + 18), bx = Math.min(W - bw - 2, Math.max(2, ax - bw / 2));
+  return (
+    <svg className="aire" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Ventes des 7 derniers jours">
+      <defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--bleu)" stopOpacity=".32" /><stop offset="1" stopColor="var(--bleu)" stopOpacity="0" /></linearGradient></defs>
+      {[0, 1, 2, 3].map(k => <line key={k} x1="0" x2={W} y1={34 + k * (H - 56) / 3} y2={34 + k * (H - 56) / 3} className="grille" />)}
+      <m.path d={`${d} L${pts[pts.length - 1][0]} ${H - 22} L${pts[0][0]} ${H - 22} Z`} fill="url(#ga)" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .6 }} />
+      <m.path d={d} className="ligne" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: .9, ease: [.16, 1, .3, 1] }} />
+      <line x1={ax} x2={ax} y1={28} y2={H - 22} className="guide" />
+      {pts.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i === ia ? 6 : 3.2} className={i === ia ? 'pt-auj' : 'pt'} />)}
+      <g transform={`translate(${bx},2)`}><rect width={bw} height="22" rx="11" className="bulle" /><text x={bw / 2} y="15" textAnchor="middle" className="bulle-t">{bulle}</text></g>
+      {serie.map((x, i) => <text key={x.date} x={pts[i][0]} y={H - 4} textAnchor="middle" className={'jour' + (i === ia ? ' auj' : '')}>{i === ia ? 'auj.' : J[new Date(x.date + 'T12:00:00Z').getUTCDay()]}</text>)}
+    </svg>
+  );
+}
+
 export { m, AnimatePresence };
