@@ -3,7 +3,8 @@ import { cookies } from 'next/headers';
 import {
   db, Erreur, hashPin, checkPin, signSession, readSession, normTel,
   whatsappActif, envoyerWhatsApp, construireRapport, texteRapport,
-  notifierN8n, abonnementValide, couleurOk, jourMetier, debutJour, decalerJour, heureDebut, venteValide
+  notifierN8n, abonnementValide, couleurOk, jourMetier, debutJour, decalerJour, heureDebut, venteValide,
+  journaliser, suivi, enEssai, ESSAI_JOURS, changerFinAbonnement
 } from '../../../lib/server';
 
 export const dynamic = 'force-dynamic';
@@ -48,9 +49,6 @@ const num = v => (v === '' || v === null || v === undefined || isNaN(Number(v)))
 const admin = b => { if (!process.env.ADMIN_KEY || b.admin_key !== process.env.ADMIN_KEY) throw new Erreur('Clé administrateur incorrecte.', 403); };
 const aujourdhui = () => new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10);
 const ajouterJours = (base, n) => { const d = new Date(base + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const ESSAI_JOURS = 7;
-// En essai gratuit = installation offerte et pas encore de mois payé (fin ≤ début + 7 jours)
-const enEssai = e => !!(e && e.installation_payee && Number(e.frais_installation) === 0 && e.installation_payee_le && e.abonnement_fin && e.abonnement_fin <= ajouterJours(e.installation_payee_le, ESSAI_JOURS));
 const avecEssai = e => ({ ...e, essai: enEssai(e), essai_debut: enEssai(e) ? e.installation_payee_le : null });
 const CHAMPS_ADMIN = 'id,code,nom,devise,whatsapp_patron,couleur,couleur2,abonnement_actif,abonnement_fin,frais_installation,montant_mensuel,lien_paiement_installation,lien_paiement_mensuel,installation_payee,installation_payee_le';
 const lienOk = v => /^https?:\/\/\S+$/i.test(String(v || '').trim());
@@ -95,6 +93,8 @@ const actions = {
 
   async me(sb) {
     const { u, e } = await session(sb);
+    // Suivi des essais : « app ouverte », une seule fois par utilisateur et par jour
+    await suivi(sb, 'cs_app_ouverte', { p_entreprise: e.id, p_utilisateur: u.id });
     const { data: boutiques } = await sb.from('boutiques').select('id,nom').eq('entreprise_id', e.id).eq('actif', true).order('created_at');
     const { data: ph } = await sb.from('utilisateurs').select('photo').eq('id', u.id).maybeSingle();
     return { user: { id: u.id, nom: u.nom, role: u.role, boutique_id: u.boutique_id, photo: ph?.photo || null },
@@ -186,7 +186,7 @@ const actions = {
       alerte = true;
       const a = art;
       notifierN8n('stock_bas', e, { boutique: bq.nom, article: a?.nom, stock_restant: r.stock_restant, seuil: r.seuil });
-      envoyerWhatsApp(e.whatsapp_patron, `⚠️ *Stock bas – ${bq.nom}*\n${a?.nom} : il reste ${r.stock_restant}.\nPensez à réapprovisionner.\n— My automation`).catch(() => {});
+      envoyerWhatsApp(e.whatsapp_patron, `⚠️ *Stock bas – ${bq.nom}*\n${a?.nom} : il reste ${r.stock_restant}.\nPensez à réapprovisionner.\n— My automation`, { entreprise_id: e.id, sujet: 'stock_bas' }).catch(() => {});
     }
     return { stock_restant: r.stock_restant, montant: Number(r.montant), alerte };
   },
@@ -225,7 +225,7 @@ const actions = {
     notifierN8n(type, e, { boutique: bq.nom, vendeur: u.nom, articles: detail, montant: total });
     for (const a of alertes) {
       notifierN8n('stock_bas', e, { boutique: bq.nom, ...a });
-      envoyerWhatsApp(e.whatsapp_patron, `⚠️ *Stock bas – ${bq.nom}*\n${a.article} : il reste ${a.stock_restant}.\nPensez à réapprovisionner.\n— My automation`).catch(() => {});
+      envoyerWhatsApp(e.whatsapp_patron, `⚠️ *Stock bas – ${bq.nom}*\n${a.article} : il reste ${a.stock_restant}.\nPensez à réapprovisionner.\n— My automation`, { entreprise_id: e.id, sujet: 'stock_bas' }).catch(() => {});
     }
     return { total, nb, detail, alertes: alertes.length };
   },
@@ -268,7 +268,7 @@ const actions = {
     const { u, e } = await session(sb); patron(u);
     const r = await construireRapport(sb, e, ['semaine', 'mois'].includes(b.periode) ? b.periode : 'jour');
     const texte = texteRapport(e, r);
-    const res = await envoyerWhatsApp(e.whatsapp_patron, texte);
+    const res = await envoyerWhatsApp(e.whatsapp_patron, texte, { entreprise_id: e.id, sujet: 'rapport_manuel', utilisateur_id: u.id });
     return { envoye: res.ok, texte };
   },
 
@@ -458,6 +458,8 @@ const actions = {
     let envoyes = 0;
     if (whatsappActif()) {
       for (const m of messages) { const r = await envoyerWhatsApp(m.telephone, m.texte); if (r.ok) envoyes++; }
+      // Journal : un seul résumé par annonce (pas le numéro des clientes)
+      await journaliser(e.id, envoyes ? 'whatsapp_envoye' : 'whatsapp_echec', { sujet: 'annonce_clientes', destinataires: messages.length, envoyes }, u.id, sb);
     }
     await sb.from('annonces').insert({ entreprise_id: e.id, rayon, categorie: cat, message, nb_destinataires: messages.length });
     notifierN8n('arrivage', e, { rayon, categorie: cat, message, destinataires: messages.map(m => ({ nom: m.nom, telephone: m.telephone, texte: m.texte })) });
@@ -492,6 +494,8 @@ const actions = {
     const noms = String(b.boutiques || 'Boutique 1').split(',').map(s => s.trim()).filter(Boolean);
     await sb.from('boutiques').insert(noms.map(nom => ({ nom, entreprise_id: e.id })));
     await sb.from('utilisateurs').insert({ entreprise_id: e.id, nom: txt(b.patron_nom), role: 'patron', pin_hash: hashPin(b.patron_pin) });
+    // Suivi : ouverture de la période (essai de 7 jours, ou payant si l'installation est déjà payée)
+    if (payee) await suivi(sb, 'cs_ouvrir_cycle', { p_entreprise: e.id, p_type: essai ? 'essai' : 'payant', p_debut: e.installation_payee_le, p_fin: e.abonnement_fin });
     notifierN8n('nouveau_client', e, { modules, boutiques: noms, frais_installation: e.frais_installation, montant_mensuel: e.montant_mensuel,
       lien_paiement: e.lien_paiement_installation, installation_payee: payee });
     const { id, ...ent } = e;
@@ -507,15 +511,20 @@ const actions = {
   },
   async admin_modifier(sb, b) {
     admin(b);
+    const { data: avant } = await sb.from('entreprises').select(CHAMPS_ADMIN).ilike('code', txt(b.code, 40)).maybeSingle();
+    if (!avant) throw new Erreur('Code entreprise inconnu.');
     const maj = { ...champsPaiement(b) };
     if (couleurOk(b.couleur)) maj.couleur = b.couleur;
     if (couleurOk(b.couleur2)) maj.couleur2 = b.couleur2;
     if (typeof b.abonnement_actif === 'boolean') maj.abonnement_actif = b.abonnement_actif;
     if (b.devise === '$' || b.devise === 'FC') maj.devise = b.devise;
     if (b.pin && !/^\d{4,6}$/.test(String(b.pin))) throw new Erreur('PIN : 4 à 6 chiffres.');
-    if (b.abonnement_fin === '' || b.abonnement_fin === null) maj.abonnement_fin = null;
-    else if (/^\d{4}-\d{2}-\d{2}$/.test(b.abonnement_fin || '')) maj.abonnement_fin = b.abonnement_fin;
-    const { data, error } = await sb.from('entreprises').update(maj).ilike('code', txt(b.code, 40)).select(CHAMPS_ADMIN);
+    // Date de fin : passe par le suivi des essais (prolongation d'essai = raison obligatoire, 1 fois, 3 jours max)
+    const nouvelleFin = b.abonnement_fin === '' || b.abonnement_fin === null ? null
+      : /^\d{4}-\d{2}-\d{2}$/.test(b.abonnement_fin || '') ? b.abonnement_fin : undefined;
+    if (nouvelleFin !== undefined) await changerFinAbonnement(sb, avant, nouvelleFin, b.raison_prolongation, 'admin');
+    const { data, error } = Object.keys(maj).length ? await sb.from('entreprises').update(maj).eq('id', avant.id).select(CHAMPS_ADMIN)
+      : await sb.from('entreprises').select(CHAMPS_ADMIN).eq('id', avant.id);
     if (error) throw new Erreur(error.message);
     if (!data?.length) throw new Erreur('Code entreprise inconnu.');
     const { id, ...ent } = data[0];
@@ -549,6 +558,8 @@ const actions = {
     const { data: fs } = await sb.from('factures').select('id').eq('entreprise_id', e.id).eq('type', type).in('statut', ['en_attente', 'declaree']).order('created_at', { ascending: false }).limit(1);
     let facture_id = fs?.[0]?.id || null;
     if (facture_id) await sb.from('factures').update({ statut: 'payee', payee_le: new Date().toISOString() }).eq('id', facture_id);
+    // Suivi : l'essai passe « converti » et une période « payant » s'ouvre (ou « réactivation » après une longue coupure)
+    await suivi(sb, 'cs_paiement', { p_entreprise: e.id, p_facture: facture_id, p_fin: data.abonnement_fin });
     notifierN8n('paiement_recu', data, { type, montant: type === 'installation' ? data.frais_installation : data.montant_mensuel, fin: data.abonnement_fin });
     const { id, ...ent } = data;
     return { type, facture_id, entreprise: { ...avecEssai(ent), patron_nom: p?.[0]?.nom || '' } };
@@ -635,6 +646,7 @@ const actions = {
       for (let i = 0; i < rows.length; i += 500) await sb.from('clients').insert(rows.slice(i, i + 500));
     }
     await sb.from('inscriptions').update({ statut: 'validee', entreprise_id: e.id }).eq('id', ins.id);
+    await suivi(sb, 'cs_ouvrir_cycle', { p_entreprise: e.id, p_type: 'essai', p_debut: e.installation_payee_le, p_fin: e.abonnement_fin });
     notifierN8n('nouveau_client', e, { modules: d.modules, boutiques: d.boutiques, essai_fin: e.abonnement_fin });
     const { id, ...ent } = e;
     return { entreprise: { ...avecEssai(ent), patron_nom: d.responsable }, vendeurs: vendeurs.map(v => ({ nom: v.nom, boutique: v.boutique, pin: v.pin })),

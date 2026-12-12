@@ -27,7 +27,7 @@ export async function GET(req) {
         await notifierN8n('abonnement_bientot', e, { fin: e.abonnement_fin, jours_restants: jours, essai, ...paiement });
         const quand = jours === 0 ? "se termine aujourd'hui" : `se termine dans ${jours} jours`;
         const t = `Bonjour,\n\nVotre ${essai ? 'essai gratuit' : 'abonnement'} My automation ${quand}.\n\nPour garder votre application active : ${paiement.montant} $ par mois.${paiement.lien_paiement ? `\nPayer ici : ${paiement.lien_paiement}` : ''}\n\nVos données restent en sécurité.\n\nMike, My automation · 083 17 10 181`;
-        await envoyerWhatsApp(e.whatsapp_patron, t);
+        await envoyerWhatsApp(e.whatsapp_patron, t, { entreprise_id: e.id, sujet: essai ? `rappel_essai_j${jours}` : `rappel_abonnement_j${jours}` });
       }
     }
     if (!e.whatsapp_patron || !(e.modules || []).includes('stock')) continue;
@@ -37,7 +37,7 @@ export async function GET(req) {
     for (const p of periodes) {
       const r = await construireRapport(sb, e, p);
       await notifierN8n('rapport', e, { periode: p, rapport: r, texte: texteRapport(e, r) });
-      const res = await envoyerWhatsApp(e.whatsapp_patron, texteRapport(e, r));
+      const res = await envoyerWhatsApp(e.whatsapp_patron, texteRapport(e, r), { entreprise_id: e.id, sujet: `rapport_${p}` });
       if (res.ok) envoyes++;
     }
   }

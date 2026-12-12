@@ -273,6 +273,11 @@ export default function Admin() {
         <label>Abonnement</label>
         <div className="chips">{[[true, '✅ Actif'], [false, '⏸️ Suspendu']].map(([v, l]) => <button type="button" key={l} className={m.abonnement_actif === v ? 'on' : ''} onClick={() => setM({ ...m, abonnement_actif: v })}>{l}</button>)}</div>
         <label>Payé jusqu'au (vide = sans limite)</label><input type="date" value={m.abonnement_fin} onChange={e => setM({ ...m, abonnement_fin: e.target.value })} />
+        {ent.essai && m.abonnement_fin && m.abonnement_fin > ent.abonnement_fin && <>
+          <label>Raison de la prolongation de l'essai (obligatoire)</label>
+          <input value={m.raison_prolongation || ''} onChange={e => setM({ ...m, raison_prolongation: e.target.value })} maxLength={300} placeholder="ex : attend son salaire" />
+          <p style={{ marginTop: 4 }}>Une seule prolongation par essai, 3 jours au maximum.</p>
+        </>}
         <label>Monnaie des articles</label>
         <div className="chips">{[['FC', 'Franc congolais (FC)'], ['$', 'Dollar ($)']].map(([k, l]) => <button type="button" key={k} className={m.devise === k ? 'on' : ''} onClick={() => setM({ ...m, devise: k })}>{l}</button>)}</div>
         <label>Nouveau PIN du responsable (vide = garder l'actuel)</label>
