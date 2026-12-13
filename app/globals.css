@@ -239,6 +239,9 @@ input::placeholder,textarea::placeholder{color:#8f94a0}
 .login .haut{background:#011add;color:#fff;margin:calc(10px + env(safe-area-inset-top)) 10px 0;padding:18px 20px 60px;border-radius:32px;position:relative;overflow:hidden;isolation:isolate}
 .login .marque{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px}
 .login .marque .logo{width:40px;height:40px;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+/* Nom « My automation » à côté de la pastille : police du logo (Outfit 800) */
+@font-face{font-family:'Outfit';font-style:normal;font-weight:800;font-display:swap;src:url(/fonts/outfit-latin-800-normal.woff2) format('woff2')}
+.login .marque{font-family:'Outfit','DM Sans',system-ui,sans-serif;font-weight:800;font-size:18px;letter-spacing:-.02em}
 .login .haut .illus-img{display:block;width:100%;max-width:330px;height:auto;margin:4px auto 0}
 .login h1{font-size:34px;font-weight:700;letter-spacing:-.04em;line-height:1.02;margin-top:4px;max-width:12ch}
 .login .haut p{color:color-mix(in srgb,#fff 82%,var(--bleu));font-size:15px;font-weight:500;margin-top:8px;max-width:34ch}
