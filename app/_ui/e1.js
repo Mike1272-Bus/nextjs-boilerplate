@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { api, money, Bar, useArticles, ChoixBoutique, boutiqueDefaut, Cherche, Vide, unite } from './base';
 import { Feuille, Compteur, Barres, AireSemaine, m } from './anim';
 import { Icone, Icone3D } from './icones';
+import { garderVente, erreurReseau } from './horsligne';
 import { Boutique, Caisse, Cartons, Annonce } from './illus';
 import { CaisseBandeau } from './supervision';
 import { Avatar, FeuilleProfil } from './profil';
@@ -147,7 +148,7 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger }
   </>);
 }
 
-function Mouvement({ me, notif, retour, type, sup, ouvrirControle }) {
+function Mouvement({ me, notif, retour, type, sup, ouvrirControle, file }) {
   const [articles, load] = useArticles(notif);
   const [bq, setBq] = useState(boutiqueDefaut(me));
   const [q, setQ] = useState(''); const [panier, setPanier] = useState({}); const [ouvert, setOuvert] = useState(false); const [busy, setBusy] = useState(false);
@@ -165,13 +166,24 @@ function Mouvement({ me, notif, retour, type, sup, ouvrirControle }) {
   };
   const changerBoutique = v => { setBq(v); setPanier({}); };
   const trop = lignes.filter(l => vente && l.n > stockDe(l.a));
+  // Sans réseau : la vente est gardée dans le téléphone et partira toute seule au retour du réseau
+  const garder = () => {
+    garderVente({ uid: me.user.id, boutique_id: bq, lignes });
+    file?.setEnLigne(false);
+    notif(`Pas de réseau : vente gardée dans le téléphone · ${money(total, d)}. Elle partira toute seule.`);
+    setPanier({}); setOuvert(false); setQ(''); load();
+  };
   const valider = async () => {
     setBusy(true);
     try {
+      if (vente && typeof navigator !== 'undefined' && navigator.onLine === false) return garder();
       const r = await api('panier', { type, boutique_id: bq, lignes: lignes.map(l => ({ article_id: l.a.id, quantite: l.n })) });
       notif(vente ? `Vente enregistrée · ${r.nb} article(s) · ${money(r.total, d)}${r.alertes ? ' · stock bas' : ''}` : `Réception enregistrée · ${r.nb} article(s)`);
       setPanier({}); setOuvert(false); setQ(''); load();
-    } catch (e) { notif(e.message, 1); load(); } finally { setBusy(false); }
+    } catch (e) {
+      if (vente && erreurReseau(e)) { try { garder(); } catch (e2) { notif(e2.message, 1); } return; }
+      notif(e.message, 1); load();
+    } finally { setBusy(false); }
   };
   const vis = (articles || []).filter(a => (a.nom + ' ' + (a.categorie || '')).toLowerCase().includes(q.toLowerCase()));
   return (<>

@@ -247,6 +247,65 @@ const actions = {
     }
     return { total, nb, detail, alertes: alertes.length };
   },
+  // Ventes faites sans réseau : envoyées par le téléphone au retour du réseau.
+  // Chaque vente a une référence unique : renvoyée deux fois, elle n'est comptée qu'une fois.
+  // Le stock peut passer en négatif (deux vendeurs ont vendu le dernier article sans réseau) : le responsable est prévenu.
+  async ventes_hors_ligne(sb, b) {
+    const { u, e } = await session(sb);
+    const ventes = (Array.isArray(b.ventes) ? b.ventes : []).slice(0, 50);
+    const resultats = [];
+    for (const v of ventes) {
+      const ref = txt(v?.ref, 80);
+      if (!/^[A-Za-z0-9-]{8,80}$/.test(ref)) { resultats.push({ ref, ok: false, definitif: true, erreur: 'Vente illisible.' }); continue; }
+      try {
+        const bq = await boutiqueAutorisee(sb, u, e, v.boutique_id);
+        const besoin = {};
+        (Array.isArray(v.lignes) ? v.lignes : []).slice(0, 50).forEach(l => {
+          const q = Math.round(Number(l?.quantite));
+          if (l?.article_id && q > 0) besoin[l.article_id] = (besoin[l.article_id] || 0) + q;
+        });
+        const ids = Object.keys(besoin);
+        if (!ids.length) throw new Erreur('Vente vide.');
+        const t = Date.parse(v.vendu_le);
+        const vendu_le = new Date(isNaN(t) ? Date.now() : t).toISOString();
+        const { data: arts } = await sb.from('articles').select('id,nom').eq('entreprise_id', e.id).in('id', ids);
+        const am = Object.fromEntries((arts || []).map(a => [a.id, a]));
+        let total = 0, nb = 0; const detail = [], negatif = [], bas = [];
+        for (const id of ids) {
+          if (!am[id]) throw new Erreur('Un article de la vente n\'existe plus.');
+          const { data, error } = await sb.rpc('enregistrer_vente_hors_ligne', { p_entreprise: e.id, p_boutique: bq.id, p_article: id, p_utilisateur: u.id,
+            p_quantite: besoin[id], p_ref: `${ref}:${id}`, p_vendu_le: vendu_le });
+          if (error) {
+            if (/function|schema cache/i.test(error.message)) throw new Erreur('Mise à jour de la base nécessaire : contactez My automation.', 503);
+            throw new Erreur(`${am[id].nom} : ${error.message.replace(/^.*?:\s*/, '')}`);
+          }
+          const r = data[0];
+          if (r.deja) continue;
+          total += Number(r.montant); nb += besoin[id];
+          detail.push({ article: am[id].nom, quantite: besoin[id], montant: Number(r.montant), stock_restant: r.stock_restant });
+          if (r.stock_restant < 0) negatif.push({ article: am[id].nom, stock_restant: r.stock_restant });
+          else if (r.stock_restant <= r.seuil) bas.push({ article: am[id].nom, stock_restant: r.stock_restant, seuil: r.seuil });
+        }
+        if (detail.length) {
+          notifierN8n('vente', e, { boutique: bq.nom, vendeur: u.nom, articles: detail, montant: total, hors_ligne: true, vendu_le });
+          for (const a of bas) {
+            notifierN8n('stock_bas', e, { boutique: bq.nom, ...a });
+            envoyerWhatsApp(e.whatsapp_patron, `⚠️ *Stock bas – ${bq.nom}*\n${a.article} : il reste ${a.stock_restant}.\nPensez à réapprovisionner.\n— My automation`, { entreprise_id: e.id, sujet: 'stock_bas' }).catch(() => {});
+          }
+          for (const a of negatif) {
+            notifierN8n('stock_negatif', e, { boutique: bq.nom, ...a });
+            envoyerWhatsApp(e.whatsapp_patron, `⚠️ *Stock à vérifier – ${bq.nom}*\n${a.article} : le stock est à ${a.stock_restant}.\nDes ventes faites sans réseau ont dépassé le stock. Comptez cet article et corrigez le stock.\n— My automation`, { entreprise_id: e.id, sujet: 'stock_negatif' }).catch(() => {});
+          }
+        }
+        resultats.push({ ref, ok: true, total, nb, negatif });
+      } catch (err) {
+        // Base pas à jour ou erreur du serveur : on arrête, le téléphone garde les ventes et réessaiera
+        if (!(err instanceof Erreur) || err.status >= 500) { resultats.push({ ref, ok: false, definitif: false, erreur: err instanceof Erreur ? err.message : 'Erreur du serveur.' }); break; }
+        resultats.push({ ref, ok: false, definitif: true, erreur: err.message });
+      }
+    }
+    return { resultats };
+  },
   async inventaire(sb, b) {
     // Le responsable fixe la quantité réelle (comptage de départ ou correction)
     const { u, e } = await session(sb); patron(u);

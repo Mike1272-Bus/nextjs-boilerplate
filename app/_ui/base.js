@@ -1,8 +1,11 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { Icone } from './icones';
+import { meGarde, garderArticles, articlesGardes, appliquerFile } from './horsligne';
 async function api(action, body = {}) {
-  const r = await fetch('/api/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  let r;
+  try { r = await fetch('/api/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+  catch { const e = new Error('Pas de connexion internet.'); e.reseau = true; throw e; }
   const j = await r.json().catch(() => ({ ok: false, erreur: 'Pas de connexion internet.' }));
   if (r.status === 423 && typeof window !== 'undefined') window.dispatchEvent(new Event('caisse-verrouillee'));
   if (!j.ok) { const e = new Error(j.erreur || 'Erreur'); e.status = r.status; e.couleurs = j.couleurs; throw e; }
@@ -26,8 +29,13 @@ function Bar({ titre, retour, droite }) {
 
 function useArticles(notif) {
   const [list, setList] = useState(null);
-  const load = useCallback(() => api('articles').then(j => setList(j.articles)).catch(e => notif(e.message, 1)), [notif]);
-  useEffect(() => { load(); }, [load]);
+  // Sans réseau : on affiche la dernière liste gardée dans le téléphone, moins les ventes pas encore envoyées
+  const load = useCallback(() => {
+    const uid = meGarde()?.user?.id;
+    return api('articles').then(j => { if (uid) garderArticles(uid, j.articles); setList(appliquerFile(j.articles, uid)); })
+      .catch(e => { const g = e.reseau && uid ? articlesGardes(uid) : null; if (g) setList(appliquerFile(g, uid)); else notif(e.message, 1); });
+  }, [notif]);
+  useEffect(() => { load(); const f = () => load(); window.addEventListener('ventes-envoyees', f); return () => window.removeEventListener('ventes-envoyees', f); }, [load]);
   return [list, load];
 }
 
