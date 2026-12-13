@@ -3,7 +3,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { api, money, Bar, useArticles, ChoixBoutique, boutiqueDefaut, Cherche, Vide, unite } from './base';
 import { Feuille, Compteur, Barres, AireSemaine, m } from './anim';
 import { Icone, Icone3D } from './icones';
-import { garderVente, erreurReseau } from './horsligne';
+import { garderVente, erreurReseau, garderTableau, tableauGarde } from './horsligne';
 import { Boutique, Caisse, Cartons, Annonce } from './illus';
 import { CaisseBandeau } from './supervision';
 import { Avatar, FeuilleProfil } from './profil';
@@ -73,11 +73,11 @@ function raccourcis(me) {
   return r;
 }
 
-function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger }) {
+function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger, file }) {
   const [profil, setProfil] = useState(false);
   const p = me.user.role === 'patron', md = me.entreprise.modules || [], d = me.entreprise.devise;
   const [t, setT] = useState(null);
-  useEffect(() => { if (md.includes('stock')) api('tableau').then(setT).catch(e => notif(e.message, 1)); }, []);
+  useEffect(() => { if (md.includes('stock')) api('tableau').then(j => { garderTableau(me.user.id, j); setT(j); }).catch(e => { const g = e.reseau ? tableauGarde(me.user.id) : null; if (g) setT(g); else notif(e.message, 1); }); }, []);
   const fmt = useCallback(v => money(Math.round(v), d), [d]);
   const bq = me.boutiques.find(b => b.id === me.user.boutique_id);
   const auj = t?.aujourdhui, hier = t?.hier;
@@ -113,6 +113,7 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger }
       ) : <div className="squelette" style={{ height: 230, opacity: .25 }} aria-busy="true" />)}
     </header>
     <div className="page">
+      {md.includes('stock') && <BandeauReseau file={file} />}
       {md.includes('stock') && <button className="gros-vendre" onClick={() => ouvrir('vente')}><span className="rond-p"><Icone3D n="vente" t={38} /></span>Nouvelle vente<Icone n="plus" t={24} /></button>}
       <nav className="actions-rondes" aria-label="Actions rapides">
         {[md.includes('stock') && ['reception', 'reception', 'Réception'], md.includes('stock') && ['stock', 'stock', 'Stock'], md.includes('arrivage') && ['arrivage', 'arrivage', 'Arrivage'], md.includes('arrivage') && ['clients', 'clients', 'Clients'], p && ['rapport', 'rapport', 'Rapport']].filter(Boolean).slice(0, 5).map(([id, ic, l, fort]) =>
@@ -146,6 +147,29 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger }
     </div>
     <FeuilleProfil me={me} ouvert={profil} fermer={() => setProfil(false)} notif={notif} recharger={recharger} />
   </>);
+}
+
+// Bandeau réseau : orange sans réseau, bleu pendant l'envoi des ventes gardées
+function BandeauReseau({ file }) {
+  if (!file) return null;
+  const n = file.attente;
+  const sansReseau = !file.enLigne;
+  if (!sansReseau && !n) return null;
+  const titre = sansReseau ? 'Pas de réseau' : 'Réseau revenu';
+  const texte = sansReseau
+    ? (n === 0 ? 'Vendez normalement : les ventes seront gardées dans le téléphone et partiront toutes seules.'
+      : n === 1 ? 'Vendez normalement : 1 vente est gardée dans le téléphone et partira toute seule.'
+      : `Vendez normalement : ${n} ventes sont gardées dans le téléphone et partiront toutes seules.`)
+    : (n === 1 ? 'Envoi de la vente faite sans réseau…' : `Envoi des ${n} ventes faites sans réseau…`);
+  return (
+    <div className="card" role="status" style={{ background: sansReseau ? 'var(--orange-f)' : 'var(--clair)', boxShadow: 'none', display: 'flex', gap: 12, alignItems: 'center', padding: '12px 14px' }}>
+      <span className="pastille" style={{ background: '#fff', color: sansReseau ? 'var(--orange)' : 'var(--bleu)' }}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          {sansReseau ? <path d="M2 8.8a15 15 0 0 1 4.2-2.6M10.7 5.1A15 15 0 0 1 22 8.8M5 12.6a10 10 0 0 1 5.2-2.7M16.8 11a10 10 0 0 1 2.2 1.6M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M2 2l20 20" />
+            : <><path d="M21 12a9 9 0 1 1-3-6.7" /><path d="M21 3v6h-6" /></>}
+        </svg></span>
+      <div style={{ flex: 1 }}><b style={{ display: 'block', color: sansReseau ? 'var(--orange)' : 'var(--bleu)' }}>{titre}</b><span className="muted">{texte}</span></div>
+    </div>);
 }
 
 function Mouvement({ me, notif, retour, type, sup, ouvrirControle, file }) {
@@ -189,6 +213,7 @@ function Mouvement({ me, notif, retour, type, sup, ouvrirControle, file }) {
   return (<>
     <Bar titre={vente ? 'Nouvelle vente' : 'Réception'} retour={retour} />
     <div className="page" style={{ paddingBottom: lignes.length ? 190 : undefined }}>
+      {vente && <BandeauReseau file={file} />}
       {vente && <CaisseBandeau sup={sup} ouvrir={ouvrirControle} />}
       <ChoixBoutique me={me} value={bq} onChange={changerBoutique} />
       <p className="muted">Touchez chaque article pour l'ajouter{vente ? ' : le total se calcule tout seul' : ''}.</p>

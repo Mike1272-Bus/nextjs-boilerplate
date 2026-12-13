@@ -5,7 +5,8 @@ import { meGarde, garderArticles, articlesGardes, appliquerFile } from './horsli
 async function api(action, body = {}) {
   let r;
   try { r = await fetch('/api/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
-  catch { const e = new Error('Pas de connexion internet.'); e.reseau = true; throw e; }
+  catch { if (typeof window !== 'undefined') window.dispatchEvent(new Event('reseau-ko')); const e = new Error('Pas de connexion internet.'); e.reseau = true; throw e; }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('reseau-ok'));
   const j = await r.json().catch(() => ({ ok: false, erreur: 'Pas de connexion internet.' }));
   if (r.status === 423 && typeof window !== 'undefined') window.dispatchEvent(new Event('caisse-verrouillee'));
   if (!j.ok) { const e = new Error(j.erreur || 'Erreur'); e.status = r.status; e.couleurs = j.couleurs; throw e; }
