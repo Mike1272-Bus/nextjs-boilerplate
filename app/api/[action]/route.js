@@ -580,6 +580,16 @@ const actions = {
     return { rappels: out };
   },
 
+  // Tableau de bord des essais gratuits : lecture seule de la vue cs_essais (réservée à service_role)
+  async admin_essais(sb, b) {
+    admin(b);
+    const { data, error } = await sb.from('cs_essais').select('code,nom,whatsapp_patron,debut,fin_prevue,statut_effectif,jour_essai,jours_restants,'
+      + 'jours_prolongation,raison_prolongation,nb_articles,ventes_valides,jours_actifs,nb_vendeurs,derniere_activite,jours_sans_activite,active,niveau,'
+      + 'whatsapp_envoyes,whatsapp_echecs');
+    if (error) throw new Erreur('Suivi des essais indisponible : ' + error.message.replace(/^.*?:\s*/, ''));
+    return { essais: data || [], maintenant: new Date().toISOString() };
+  },
+
   // ---------- Formulaire d'inscription (page publique /inscription) ----------
   async inscription_envoyer(sb, b) {
     if (b.site) return {}; // piège à robots

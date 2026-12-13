@@ -328,3 +328,41 @@ input::placeholder,textarea::placeholder{color:#8f94a0}
 .aire .bulle{fill:var(--noir)}.aire .bulle-t{fill:#fff;font-size:11.5px;font-weight:700;font-family:var(--police)}
 .aire .jour{fill:var(--gris);font-size:11px;font-weight:500;font-family:var(--police)}.aire .jour.auj{fill:var(--encre);font-weight:700}
 .action-vente .ill-3d{width:118px;height:118px;flex:none;margin:-6px -4px -10px 0;transform:rotate(-8deg);filter:drop-shadow(0 10px 14px rgba(0,17,122,.25))}
+
+/* ---------- Tableau de bord des essais (/admin/essais) ---------- */
+.essais .corps{display:flex;flex-direction:column;gap:10px}
+.essais .card{padding:16px;box-shadow:none}
+.essais .card.resume{box-shadow:0 24px 48px -28px rgba(17,26,90,.5);padding:12px}
+.essais form.card{padding:6px 18px 18px;box-shadow:0 24px 48px -28px rgba(17,26,90,.5)}
+.essais .tuiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.essais .tuile{border-radius:18px;padding:12px 14px;background:#f3f5fb;display:flex;flex-direction:column;min-width:0}
+.essais .tuile span{font-size:13px;font-weight:600;color:var(--gris)}
+.essais .tuile b{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums}
+.essais .tuile small{font-size:11.5px;font-weight:500}
+.essais .tuile.risque{background:var(--rouge-f)}.essais .tuile.risque *{color:var(--rouge)}
+.essais .tuile.actif{background:var(--vert-f)}.essais .tuile.actif *{color:var(--vert)}
+.essais .tuile.tiede{background:var(--orange-f)}.essais .tuile.tiede *{color:var(--orange)}
+.essais .pied{margin:12px 4px 2px;font-size:14px;color:var(--gris);font-weight:600}.essais .pied b{color:var(--encre)}
+.essais .onglets{margin-top:6px}.essais .onglets button{background:var(--surface)}.essais .onglets button.on{background:var(--bleu)}
+.essais .aide-tri{font-size:13px;color:var(--gris);font-weight:500;margin:0 4px}
+.essai .ligne1{display:flex;align-items:center;gap:8px;min-width:0}
+.essai .nom{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.essai .code{font-size:13px;color:var(--gris);font-weight:500;flex:none}
+.essai .badge{margin-left:auto;flex:none;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700}
+.essai .badge.risque{background:var(--rouge-f);color:var(--rouge)}
+.essai .badge.tiede{background:var(--orange-f);color:var(--orange)}
+.essai .badge.actif{background:var(--vert-f);color:var(--vert)}
+.essai .jour{margin-top:10px;font-size:14px;font-weight:600}.essai .jour.urgent{color:var(--orange)}
+.essai .jours{display:flex;gap:4px;margin-top:8px}
+.essai .jours i{flex:1;height:7px;border-radius:4px;background:var(--ligne)}
+.essai .jours i.on{background:var(--bleu)}.essai .jours i.on.urgent{background:var(--orange)}
+.essai .prolonge{margin-top:8px;font-size:13px;color:var(--gris);font-weight:500}
+.essai .chiffres{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.essai .chiffres div{background:#f3f5fb;border-radius:14px;padding:8px 10px;min-width:0}
+.essai .chiffres span{display:block;font-size:11.5px;color:var(--gris);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.essai .chiffres b{display:block;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.essai .chiffres b.ok{color:var(--vert)}
+.essai .bas{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+.essai .active{color:var(--vert);font-weight:700;font-size:13.5px}
+.essai .pas-active{color:var(--gris);font-weight:600;font-size:13.5px}
+.essai .wa{background:#128c4a;color:#fff;border-radius:999px;padding:10px 16px;font-weight:650;font-size:14px;text-decoration:none;white-space:nowrap}
