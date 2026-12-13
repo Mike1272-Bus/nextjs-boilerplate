@@ -4,12 +4,19 @@ import '@fontsource/dm-sans/400.css';
 import '@fontsource/dm-sans/500.css';
 import '@fontsource/dm-sans/700.css';
 
+const baseUrl = () => { try { return new URL(String(process.env.APP_URL || '').replace(/\/+$/, '')); } catch { return new URL('https://app.myautomation.com.de'); } };
+
 export const metadata = {
   title: 'My automation',
   description: 'Gérez votre stock, vos ventes et vos clients depuis votre téléphone.',
   manifest: '/manifest.json',
   appleWebApp: { capable: true, title: 'My automation', statusBarStyle: 'default' },
-  icons: { icon: '/logo-192.png', apple: '/logo-192.png' }
+  metadataBase: baseUrl(),
+  icons: { icon: [{ url: '/favicon.ico', sizes: 'any' }, { url: '/logo-192.png', type: 'image/png', sizes: '192x192' }], apple: '/apple-icon.png' },
+  // Aperçu des liens partagés (WhatsApp, etc.) : le logo complet My automation
+  openGraph: { title: 'My automation', description: 'Gérez votre stock, vos ventes et vos clients depuis votre téléphone.', siteName: 'My automation', locale: 'fr_FR', type: 'website',
+    images: [{ url: '/partage.png', width: 1200, height: 630, alt: 'My automation' }] },
+  twitter: { card: 'summary_large_image', images: ['/partage.png'] }
 };
 export const viewport = { themeColor: '#eceef2', width: 'device-width', initialScale: 1, maximumScale: 1 };
 
