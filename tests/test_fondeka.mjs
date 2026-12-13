@@ -180,7 +180,7 @@ try {
   const msg = SQL(`select details->>'extrait' from journal_activite where entreprise_id='${I.eid}' and evenement like 'whatsapp_%' and details->>'sujet' like 'rappel%' order by created_at desc limit 1`);
   // Le journal ne garde que les 160 premiers caractères du message
   t('cron : le rappel contient le lien de la facture', /Payer ici : https:\/\/app\.myautomation/.test(msg), msg);
-} finally {
+} catch (err) { ko++; console.log("  ✘ erreur", err?.message); } finally {
   serveur.close();
   console.log(`\n${ok} réussis, ${ko} échoués`);
   process.exit(ko ? 1 : 0);
