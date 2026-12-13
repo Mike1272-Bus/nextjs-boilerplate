@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db, construireRapport, texteRapport, envoyerWhatsApp, notifierN8n, abonnementValide } from '../../../lib/server';
+import { creerFacture, lienFacture, suivreFondeka } from '../../../lib/paiement';
+import { fondekaActif } from '../../../lib/fondeka';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,6 +26,9 @@ export async function GET(req) {
       // Rappels à J-5, J-2 et le dernier jour (pas tous les soirs)
       const essai = Number(e.frais_installation) === 0 && e.installation_payee_le && Math.round((new Date(e.abonnement_fin) - new Date(e.installation_payee_le)) / 864e5) <= 7;
       if ((essai ? [2, 0] : [5, 2, 0]).includes(jours)) {
+        // Facture du mois préparée automatiquement : le client paie depuis ce lien (Fondeka ou autre moyen)
+        try { paiement.lien_paiement = lienFacture((await creerFacture(sb, e, 'mensuel')).facture_id); }
+        catch (err) { console.warn('facture du rappel :', err?.message || err); }
         await notifierN8n('abonnement_bientot', e, { fin: e.abonnement_fin, jours_restants: jours, essai, ...paiement });
         const quand = jours === 0 ? "se termine aujourd'hui" : `se termine dans ${jours} jours`;
         const t = `Bonjour,\n\nVotre ${essai ? 'essai gratuit' : 'abonnement'} My automation ${quand}.\n\nPour garder votre application active : ${paiement.montant} $ par mois.${paiement.lien_paiement ? `\nPayer ici : ${paiement.lien_paiement}` : ''}\n\nVos données restent en sécurité.\n\nMike, My automation · 083 17 10 181`;
@@ -41,5 +46,33 @@ export async function GET(req) {
       if (res.ok) envoyes++;
     }
   }
-  return NextResponse.json({ ok: true, envoyes });
+  const fondeka = await rattraperFondeka(sb);
+  return NextResponse.json({ ok: true, envoyes, fondeka });
+}
+
+// Paiements Fondeka restés ouverts (message de Fondeka perdu, page du client fermée…) : relus une fois par soir
+async function rattraperFondeka(sb) {
+  if (!fondekaActif()) return null;
+  const depuis = new Date(Date.now() - 7 * 864e5).toISOString(), avant = new Date(Date.now() - 5 * 60e3).toISOString();
+  const { data } = await sb.from('paiements_fondeka')
+    .select('id,facture_id,entreprise_id,reference,reference_commande,methode,telephone,montant,frais,total,statut,applique,created_at,maj_le')
+    .gte('created_at', depuis).lte('created_at', avant)
+    .or('statut.in.(cree,accepte,en_cours),and(statut.eq.reussi,applique.eq.false)').limit(50);
+  let relus = 0, appliques = 0, sans_reponse = 0;
+  for (const p of data || []) {
+    try {
+      if (!p.reference) {
+        // Demande restée sans réponse de Fondeka : on ne la renvoie pas des heures plus tard (le client recevrait une demande surprise)
+        if (Date.now() - new Date(p.created_at).getTime() > 30 * 60e3) {
+          await sb.from('paiements_fondeka').update({ statut: 'erreur', code_echec: 'SANS_REPONSE', message_echec: 'Pas de réponse de Fondeka.',
+            maj_le: new Date().toISOString(), termine_le: new Date().toISOString() }).eq('id', p.id).is('reference', null);
+          sans_reponse++;
+        }
+        continue;
+      }
+      const r = await suivreFondeka(sb, p);
+      relus++; if (r.applique) appliques++;
+    } catch (err) { console.warn('rattrapage Fondeka :', p.id, err?.http, err?.code || err?.message); }
+  }
+  return { relus, appliques, sans_reponse };
 }

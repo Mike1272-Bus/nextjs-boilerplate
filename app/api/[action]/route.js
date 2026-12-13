@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import {
@@ -6,6 +7,8 @@ import {
   notifierN8n, abonnementValide, couleurOk, jourMetier, debutJour, decalerJour, heureDebut, venteValide,
   journaliser, suivi, enEssai, ESSAI_JOURS, changerFinAbonnement
 } from '../../../lib/server';
+import { creerFacture, appliquerPaiement, suivreFondeka, lirePaiementFondeka } from '../../../lib/paiement';
+import { fondekaActif, fondekaEnvironnement, METHODES, telFondeka, devis, encaisser, messageErreur, STATUTS, TERMINAUX } from '../../../lib/fondeka';
 
 export const dynamic = 'force-dynamic';
 const COOKIE = 'ma_session';
@@ -69,6 +72,21 @@ function champsPaiement(b) {
     else if (b[k] !== undefined && b[k] !== null) throw new Erreur('Lien de paiement invalide (il doit commencer par https://).');
   }
   return m;
+}
+
+// ---------- Paiement Fondeka : outils ----------
+const vuePaiement = p => p && ({ id: p.id, methode: p.methode, telephone: p.telephone, montant: Number(p.montant), frais: p.frais === null ? null : Number(p.frais),
+  total: p.total === null ? null : Number(p.total), statut: p.statut, message: ['echoue', 'erreur'].includes(p.statut) ? (p.message_echec || null) : null });
+const methodeFondeka = o => { if (!METHODES[o]) throw new Erreur('Choisissez votre opérateur.'); return o; };
+async function facturePayable(sb, b) {
+  if (!fondekaActif()) throw new Erreur('Le paiement en ligne n\'est pas encore activé. Utilisez une autre façon de payer.');
+  const id = txt(b.id, 40);
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Erreur('Facture introuvable.', 404);
+  const { data: f } = await sb.from('factures').select('id,numero,type,montant,statut,entreprise_id').eq('id', id).maybeSingle();
+  if (!f || f.statut === 'annulee') throw new Erreur('Facture introuvable.', 404);
+  if (f.statut === 'payee') throw new Erreur('Cette facture est déjà payée. Merci !');
+  if (!(Number(f.montant) > 0)) throw new Erreur('Montant de la facture invalide. Contactez My automation.');
+  return { f };
 }
 
 async function boutiqueAutorisee(sb, u, e, boutiqueId) {
@@ -542,25 +560,12 @@ const actions = {
     const { data: e } = await sb.from('entreprises').select(CHAMPS_ADMIN).ilike('code', txt(b.code, 40)).single();
     if (!e) throw new Erreur('Code entreprise inconnu.');
     const type = b.type === 'installation' ? 'installation' : 'mensuel';
-    const auj = aujourdhui();
-    const base = e.abonnement_fin && e.abonnement_fin > auj ? e.abonnement_fin : auj;
-    const maj = { abonnement_actif: true, abonnement_fin: ajouterJours(base, 30) };
-    if (type === 'installation') { maj.installation_payee = true; maj.installation_payee_le = auj; }
-    const { data, error } = await sb.from('entreprises').update(maj).eq('id', e.id).select(CHAMPS_ADMIN).single();
-    if (error) throw new Erreur(error.message);
     // PIN : on ne garde que son empreinte, donc pour l'envoyer au client on peut le redéfinir ici
+    if (b.pin !== undefined && b.pin !== '' && !/^\d{4,6}$/.test(String(b.pin))) throw new Erreur('PIN : 4 à 6 chiffres.');
+    // Même calcul que pour un paiement Fondeka confirmé (lib/paiement.js)
+    const { entreprise: data, facture_id } = await appliquerPaiement(sb, e, { type, champs: CHAMPS_ADMIN, source: 'admin' });
     const { data: p } = await sb.from('utilisateurs').select('id,nom').eq('entreprise_id', e.id).eq('role', 'patron').order('created_at').limit(1);
-    if (b.pin !== undefined && b.pin !== '') {
-      if (!/^\d{4,6}$/.test(String(b.pin))) throw new Erreur('PIN : 4 à 6 chiffres.');
-      if (p?.[0]) await sb.from('utilisateurs').update({ pin_hash: hashPin(b.pin) }).eq('id', p[0].id);
-    }
-    // Facture correspondante → payée (elle devient le reçu)
-    const { data: fs } = await sb.from('factures').select('id').eq('entreprise_id', e.id).eq('type', type).in('statut', ['en_attente', 'declaree']).order('created_at', { ascending: false }).limit(1);
-    let facture_id = fs?.[0]?.id || null;
-    if (facture_id) await sb.from('factures').update({ statut: 'payee', payee_le: new Date().toISOString() }).eq('id', facture_id);
-    // Suivi : l'essai passe « converti » et une période « payant » s'ouvre (ou « réactivation » après une longue coupure)
-    await suivi(sb, 'cs_paiement', { p_entreprise: e.id, p_facture: facture_id, p_fin: data.abonnement_fin });
-    notifierN8n('paiement_recu', data, { type, montant: type === 'installation' ? data.frais_installation : data.montant_mensuel, fin: data.abonnement_fin });
+    if (b.pin !== undefined && b.pin !== '' && p?.[0]) await sb.from('utilisateurs').update({ pin_hash: hashPin(b.pin) }).eq('id', p[0].id);
     const { id, ...ent } = data;
     return { type, facture_id, entreprise: { ...avecEssai(ent), patron_nom: p?.[0]?.nom || '' } };
   },
@@ -668,19 +673,7 @@ const actions = {
     admin(b);
     const { data: e } = await sb.from('entreprises').select(CHAMPS_ADMIN).ilike('code', txt(b.code, 40)).single();
     if (!e) throw new Erreur('Code entreprise inconnu.');
-    const type = b.type === 'installation' ? 'installation' : 'mensuel';
-    // Une facture non payée du même type existe déjà → on la réutilise
-    const { data: ex } = await sb.from('factures').select('id').eq('entreprise_id', e.id).eq('type', type).in('statut', ['en_attente', 'declaree']).limit(1);
-    if (ex?.length) return { facture_id: ex[0].id, existante: true };
-    const auj = aujourdhui();
-    const debut = e.abonnement_fin && e.abonnement_fin > auj ? e.abonnement_fin : auj;
-    const fr = d => new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-    const libelle = type === 'installation' ? `Installation de l'application ${e.nom} + 1er mois`
-      : `Abonnement My automation du ${fr(debut)} au ${fr(ajouterJours(debut, 30))}`;
-    const montant = type === 'installation' ? e.frais_installation : e.montant_mensuel;
-    const { data: f, error } = await sb.from('factures').insert({ entreprise_id: e.id, type, libelle, montant }).select('id').single();
-    if (error) throw new Erreur(error.message);
-    return { facture_id: f.id };
+    return creerFacture(sb, e, b.type === 'installation' ? 'installation' : 'mensuel');
   },
   async admin_factures(sb, b) {
     admin(b);
@@ -707,7 +700,7 @@ const actions = {
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Erreur('Facture introuvable.', 404);
     const { data: f } = await sb.from('factures').select('id,numero,type,libelle,montant,statut,operateur,payee_le,declaree_le,created_at,entreprise_id').eq('id', id).maybeSingle();
     if (!f || f.statut === 'annulee') throw new Erreur('Facture introuvable.', 404);
-    const { data: e } = await sb.from('entreprises').select('code,nom,lien_paiement_installation,lien_paiement_mensuel').eq('id', f.entreprise_id).single();
+    const { data: e } = await sb.from('entreprises').select('code,nom,abonnement_fin,lien_paiement_installation,lien_paiement_mensuel').eq('id', f.entreprise_id).single();
     const p = await lireParametres(sb);
     const moyens = OPERATEURS.filter(o => p[o]).map(o => ({ id: o, numero: p[o] }));
     // Lien du client en priorité, sinon le lien Fondeka général qui correspond au montant
@@ -715,7 +708,88 @@ const actions = {
     const general = f.type === 'installation' ? p[`fondeka_install_${montant}`] : (montant === 10 ? p.fondeka_mensuel : null);
     const carte = (f.type === 'installation' ? e?.lien_paiement_installation : e?.lien_paiement_mensuel) || general;
     const { entreprise_id, ...ff } = f;
-    return { facture: { ...ff, numero: numFacture(f), reference: `${e?.code}-${f.numero}` }, client: e?.nom, beneficiaire: p.nom || 'My automation', moyens, carte: carte || null };
+    // Paiement Fondeka en cours ou dernier essai (pour reprendre l'écran d'attente après un rechargement)
+    const { data: pf } = await sb.from('paiements_fondeka').select('id,methode,telephone,montant,frais,total,statut,message_echec,created_at')
+      .eq('facture_id', f.id).order('created_at', { ascending: false }).limit(1);
+    return { facture: { ...ff, numero: numFacture(f), reference: `${e?.code}-${f.numero}` }, client: e?.nom, beneficiaire: p.nom || 'My automation', moyens, carte: carte || null,
+      fondeka: fondekaActif(), paiement: pf?.[0] ? vuePaiement(pf[0]) : null, actif_jusqu_au: f.statut === 'payee' ? e?.abonnement_fin || null : null };
+  },
+
+  // ---------- Paiement Fondeka depuis la facture (Mobile Money, frais à la charge du client) ----------
+  async facture_devis(sb, b) {
+    const { f } = await facturePayable(sb, b);
+    const methode = methodeFondeka(b.operateur);
+    try {
+      const q = await devis({ montant: f.montant, methode, tel: telFondeka(b.telephone) });
+      return { montant: Number(f.montant), frais: Number(q?.fee ?? 0), total: Number(q?.grossAmount ?? f.montant) };
+    } catch (err) {
+      console.warn('Fondeka devis :', err?.http, err?.code || err?.message);
+      return { montant: Number(f.montant), frais: null, total: null };
+    }
+  },
+  async facture_payer(sb, b) {
+    const { f } = await facturePayable(sb, b);
+    const methode = methodeFondeka(b.operateur);
+    const tel = telFondeka(b.telephone);
+    if (!tel) throw new Erreur('Numéro invalide. Exemple : 0812345678.');
+    // Une demande déjà en cours (moins de 3 minutes) : on la reprend au lieu d'en envoyer une autre
+    const { data: recents } = await sb.from('paiements_fondeka').select('id,methode,telephone,montant,frais,total,statut,message_echec,created_at')
+      .eq('facture_id', f.id).gte('created_at', new Date(Date.now() - 3600e3).toISOString()).order('created_at', { ascending: false });
+    const ouvert = (recents || []).find(x => ['cree', 'accepte', 'en_cours'].includes(x.statut) && Date.now() - new Date(x.created_at).getTime() < 3 * 60e3);
+    if (ouvert && ouvert.telephone === tel && ouvert.methode === methode) return { paiement: vuePaiement(ouvert) };
+    if ((recents || []).length >= 5) throw new Erreur('Trop d\'essais pour cette facture. Réessayez dans une heure ou contactez My automation au 083 17 10 181.', 429);
+    const cle = `ma-${f.numero}-${crypto.randomUUID()}`;
+    const reference_commande = `MA-${f.numero}`;
+    const { data: p, error } = await sb.from('paiements_fondeka').insert({ facture_id: f.id, entreprise_id: f.entreprise_id, cle_idempotence: cle,
+      reference_commande, environnement: fondekaEnvironnement(), methode, telephone: tel, montant: f.montant }).select('id').single();
+    if (error) throw new Erreur('Paiement indisponible pour le moment, réessayez.');
+    let tx;
+    try {
+      tx = await encaisser({ montant: f.montant, methode, tel, reference: reference_commande }, cle);
+    } catch (err) {
+      console.error('Fondeka encaissement :', err?.http, err?.code || err?.message, err?.corps?.requestId || '');
+      // Sans réponse de Fondeka, on ne sait pas si la demande est partie : on la garde ouverte pour la relire plus tard
+      const sansReponse = !(err?.http >= 400 && err?.http < 500);
+      if (sansReponse) {
+        // La demande est peut-être partie : la page d'attente la relira avec la même clé (aucun 2e paiement possible)
+        await sb.from('paiements_fondeka').update({ code_echec: String(err?.http || 'reseau'), maj_le: new Date().toISOString() }).eq('id', p.id);
+        return { paiement: vuePaiement({ id: p.id, methode, telephone: tel, montant: f.montant, frais: null, total: null, statut: 'cree' }) };
+      }
+      await sb.from('paiements_fondeka').update({ statut: 'erreur', code_echec: err?.code || String(err?.http), message_echec: messageErreur(err),
+        maj_le: new Date().toISOString(), termine_le: new Date().toISOString() }).eq('id', p.id);
+      throw new Erreur(messageErreur(err), err?.http === 429 ? 429 : 400);
+    }
+    const { data: pf } = await sb.from('paiements_fondeka').update({ reference: tx.fondekaReference, statut: STATUTS[tx.status] || 'accepte',
+      frais: tx.fee ?? null, total: tx.grossAmount ?? null, maj_le: new Date().toISOString() }).eq('id', p.id)
+      .select('id,methode,telephone,montant,frais,total,statut,message_echec,created_at').single();
+    return { paiement: vuePaiement(pf) };
+  },
+  // Appelée toutes les quelques secondes par la page d'attente : relit le statut chez Fondeka
+  async facture_paiement(sb, b) {
+    const id = txt(b.id, 40), pid = txt(b.paiement_id, 40);
+    if (!/^[0-9a-f-]{36}$/i.test(id) || !/^[0-9a-f-]{36}$/i.test(pid)) throw new Erreur('Paiement introuvable.', 404);
+    let p = await lirePaiementFondeka(sb, { id: pid, facture_id: id });
+    if (!p) throw new Erreur('Paiement introuvable.', 404);
+    const vieux = Date.now() - new Date(p.maj_le).getTime() > 4000;
+    if (!p.reference && p.statut === 'cree' && vieux && Date.now() - new Date(p.created_at).getTime() < 10 * 60e3) {
+      // La 1re demande n'a pas eu de réponse : même clé = Fondeka renvoie son état, sans créer un 2e paiement
+      try {
+        const { data: c } = await sb.from('paiements_fondeka').select('cle_idempotence').eq('id', p.id).single();
+        const tx = await encaisser({ montant: p.montant, methode: p.methode, tel: p.telephone, reference: p.reference_commande }, c.cle_idempotence);
+        await sb.from('paiements_fondeka').update({ reference: tx.fondekaReference, statut: STATUTS[tx.status] || 'accepte', frais: tx.fee ?? null,
+          total: tx.grossAmount ?? null, maj_le: new Date().toISOString() }).eq('id', p.id).is('reference', null);
+      } catch (err) {
+        await sb.from('paiements_fondeka').update({ maj_le: new Date().toISOString() }).eq('id', p.id);
+        console.warn('Fondeka renvoi :', err?.http, err?.code || err?.message);
+      }
+      p = await lirePaiementFondeka(sb, { id: pid, facture_id: id });
+    }
+    if (p.reference && (!TERMINAUX.includes(p.statut) || (p.statut === 'reussi' && !p.applique)) && vieux) {
+      try { p = (await suivreFondeka(sb, p)).paiement; } catch (err) { console.warn('Fondeka statut :', err?.http, err?.code || err?.message); }
+    }
+    const { data: f } = await sb.from('factures').select('statut,payee_le,entreprise_id').eq('id', id).single();
+    const { data: e } = f?.statut === 'payee' ? await sb.from('entreprises').select('abonnement_fin').eq('id', f.entreprise_id).single() : { data: null };
+    return { paiement: vuePaiement(p), facture_statut: f?.statut, payee_le: f?.payee_le || null, actif_jusqu_au: e?.abonnement_fin || null };
   },
   async facture_declarer(sb, b) {
     const id = txt(b.id, 40);
