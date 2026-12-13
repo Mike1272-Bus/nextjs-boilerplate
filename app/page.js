@@ -13,7 +13,7 @@ import { useSupervision, ControleSupervision } from './_ui/supervision';
 import { LogoBoutique } from './_ui/profil';
 import { Icone3D } from './_ui/icones';
 import { useBureau } from './_ui/bureau';
-import { garderMe, meGarde, oublierCopies, useVentesAttente } from './_ui/horsligne';
+import { garderMe, meGarde, oublierCopies, useVentesAttente, garderArticles } from './_ui/horsligne';
 export default function App() {
   const [me, setMe] = useState(null);
   const [etat, setEtat] = useState('chargement');
@@ -51,7 +51,11 @@ export default function App() {
 
   const charger = useCallback(async () => {
     appliquerCouleurs(null);
-    try { const j = await api('me'); appliquerCouleurs(j.entreprise); garderMe(j); setMe(j); setEtat('ok'); }
+    try {
+      const j = await api('me'); appliquerCouleurs(j.entreprise); garderMe(j); setMe(j); setEtat('ok');
+      // Garde aussi la liste des articles, pour pouvoir vendre si le réseau coupe plus tard
+      if ((j.entreprise.modules || []).includes('stock')) api('articles').then(a => garderArticles(j.user.id, a.articles)).catch(() => {});
+    }
     catch (e) {
       // Pas de réseau : on ouvre l'app avec le dernier profil gardé dans le téléphone
       const g = e.reseau ? meGarde() : null;

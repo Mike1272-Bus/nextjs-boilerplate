@@ -14,7 +14,7 @@ const ecrire = (cle, v) => { try { localStorage.setItem(cle, JSON.stringify(v));
 // ---------- Copie locale du profil et des articles (pour ouvrir l'app sans réseau) ----------
 export const garderMe = me => ecrire(CLE_ME, { ...me, garde_le: new Date().toISOString() });
 export const meGarde = () => lire(CLE_ME, null);
-export const oublierCopies = () => { try { localStorage.removeItem(CLE_ME); localStorage.removeItem(CLE_ARTICLES); } catch {} };
+export const oublierCopies = () => { try { localStorage.removeItem(CLE_ME); localStorage.removeItem(CLE_ARTICLES); localStorage.removeItem('ma_tableau'); } catch {} };
 export const garderArticles = (uid, articles) => ecrire(CLE_ARTICLES, { uid, articles });
 export const articlesGardes = uid => { const c = lire(CLE_ARTICLES, null); return c && c.uid === uid ? c.articles : null; };
 
@@ -84,12 +84,19 @@ export function useVentesAttente(me, api, notif) {
     envoyer();
     const enl = () => { setEnLigne(true); envoyer(); };
     const hl = () => setEnLigne(false);
+    const rok = () => setEnLigne(v => { if (!v) setTimeout(envoyer, 0); return true; });
     const vis = () => { if (document.visibilityState === 'visible') envoyer(); };
     const t = setInterval(envoyer, 30000);
     window.addEventListener('online', enl); window.addEventListener('offline', hl);
+    window.addEventListener('reseau-ok', rok); window.addEventListener('reseau-ko', hl);
     window.addEventListener(EVT, compter); document.addEventListener('visibilitychange', vis);
-    return () => { clearInterval(t); window.removeEventListener('online', enl); window.removeEventListener('offline', hl); window.removeEventListener(EVT, compter); document.removeEventListener('visibilitychange', vis); };
+    return () => { clearInterval(t); window.removeEventListener('online', enl); window.removeEventListener('offline', hl); window.removeEventListener('reseau-ok', rok); window.removeEventListener('reseau-ko', hl); window.removeEventListener(EVT, compter); document.removeEventListener('visibilitychange', vis); };
   }, [uid, envoyer, compter]);
 
   return { attente, enLigne, envoyer, setEnLigne };
 }
+
+// Dernier tableau de bord gardé (pour ne pas laisser l'accueil vide sans réseau)
+const CLE_TABLEAU = 'ma_tableau';
+export const garderTableau = (uid, t) => ecrire(CLE_TABLEAU, { uid, t });
+export const tableauGarde = uid => { const c = lire(CLE_TABLEAU, null); return c && c.uid === uid ? c.t : null; };
