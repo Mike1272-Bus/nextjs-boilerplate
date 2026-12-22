@@ -13,10 +13,10 @@ export const metadata = {
   appleWebApp: { capable: true, title: 'Hermes', statusBarStyle: 'default' },
   metadataBase: baseUrl(),
   icons: { icon: [{ url: '/favicon.ico', sizes: 'any' }, { url: '/logo-192.png', type: 'image/png', sizes: '192x192' }], apple: '/apple-icon.png' },
-  // Aperçu des liens partagés (WhatsApp, etc.) : le logo complet My automation
-  openGraph: { title: 'My automation', description: 'Gérez votre stock, vos ventes et vos clients depuis votre téléphone.', siteName: 'My automation', locale: 'fr_FR', type: 'website',
-    images: [{ url: '/partage.png', width: 1200, height: 630, alt: 'My automation' }] },
-  twitter: { card: 'summary_large_image', images: ['/partage.png'] }
+  // Aperçu des liens partagés (WhatsApp, etc.) : Hermes avec la mascotte carton livreur
+  openGraph: { title: 'Hermes', description: 'Gérez votre stock, vos ventes et vos clients depuis votre téléphone.', siteName: 'Hermes', locale: 'fr_FR', type: 'website',
+    images: [{ url: '/partage-hermes.png', width: 1200, height: 630, alt: 'Hermes, la mascotte carton livreur' }] },
+  twitter: { card: 'summary_large_image', images: ['/partage-hermes.png'] }
 };
 export const viewport = { themeColor: '#eceef2', width: 'device-width', initialScale: 1, maximumScale: 1 };
 
