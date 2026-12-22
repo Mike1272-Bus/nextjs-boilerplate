@@ -78,7 +78,7 @@ export default function Payer({ params }) {
     setEnvoi(''); charger();
   };
 
-  const entete = <div className="haut"><div className="marque"><div className="logo img"><img src="/logo.png" alt="" /></div>Hermes</div>
+  const entete = <div className="haut"><div className="marque"><div className="logo img"><img src="/logo-hermes.png" alt="" /></div>Hermes</div>
     <h1>{d ? (d.facture.statut === 'payee' ? 'Reçu de paiement' : 'Facture') : 'Paiement'}</h1>
     {d && <p>{d.facture.numero} · {d.client}</p>}</div>;
 

@@ -39,8 +39,8 @@ export default function App() {
   useEffect(() => { charger(); }, [charger]);
 
   if (etat === 'chargement') return <div className="app"><div className="page" style={{ paddingTop: 70 }} aria-busy="true"><div className="squelette" style={{ height: 210 }} /><div className="kpis"><div className="squelette" style={{ height: 76 }} /><div className="squelette" style={{ height: 76 }} /></div><div className="squelette" style={{ height: 76 }} /></div></div>;
-  if (etat === 'nodb') return <div className="login"><div className="haut"><div className="marque"><div className="logo img"><img src="/logo.png" alt="" /></div>Hermes</div><h1>Presque prêt</h1><p>L'application est installée, mais la base de données n'est pas encore connectée. My automation s'en occupe.</p></div></div>;
-  if (etat === 'suspendu') return <div className="login"><div className="haut"><div className="marque"><div className="logo img"><img src="/logo.png" alt="" /></div>Hermes</div><h1>Abonnement en pause</h1><p>Vos données sont conservées. Contactez My automation pour réactiver votre accès.</p></div>
+  if (etat === 'nodb') return <div className="login"><div className="haut"><div className="marque"><div className="logo img"><img src="/logo-hermes.png" alt="" /></div>Hermes</div><h1>Presque prêt</h1><p>L'application est installée, mais la base de données n'est pas encore connectée. My automation s'en occupe.</p></div></div>;
+  if (etat === 'suspendu') return <div className="login"><div className="haut"><div className="marque"><div className="logo img"><img src="/logo-hermes.png" alt="" /></div>Hermes</div><h1>Abonnement en pause</h1><p>Vos données sont conservées. Contactez My automation pour réactiver votre accès.</p></div>
     <div className="corps"><div className="card" style={{ paddingTop: 18 }}><div className="empty" style={{ padding: 6 }}><Pause /></div>
     <a className="btn" href="https://wa.me/243831710181">Contacter My automation</a><div style={{ height: 10 }} />
     <button className="btn sec" onClick={async () => { await api('logout').catch(() => {}); setEtat('login'); }}>Changer de compte</button></div></div></div>;

@@ -19,7 +19,7 @@ function Login({ onOk }) {
   return (
     <div className="login">
       <div className="haut">
-        <div className="marque"><div className="logo img"><img src="/logo.png" alt="" /></div>Hermes</div>
+        <div className="marque"><div className="logo img"><img src="/logo-hermes.png" alt="" /></div>Hermes</div>
         <img className="illus-img" src="/illus-connexion.webp" alt="" width="640" height="601" />
         <h1>Votre boutique, dans votre poche</h1>
         <p>Ventes, stock et clients, à jour à chaque vente.</p>
