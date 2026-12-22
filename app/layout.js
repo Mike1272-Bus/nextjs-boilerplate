@@ -7,10 +7,10 @@ import '@fontsource/dm-sans/700.css';
 const baseUrl = () => { try { return new URL(String(process.env.APP_URL || '').replace(/\/+$/, '')); } catch { return new URL('https://app.myautomation.com.de'); } };
 
 export const metadata = {
-  title: 'My automation',
+  title: 'Hermes',
   description: 'Gérez votre stock, vos ventes et vos clients depuis votre téléphone.',
   manifest: '/manifest.json',
-  appleWebApp: { capable: true, title: 'My automation', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: 'Hermes', statusBarStyle: 'default' },
   metadataBase: baseUrl(),
   icons: { icon: [{ url: '/favicon.ico', sizes: 'any' }, { url: '/logo-192.png', type: 'image/png', sizes: '192x192' }], apple: '/apple-icon.png' },
   // Aperçu des liens partagés (WhatsApp, etc.) : le logo complet My automation

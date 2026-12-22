@@ -168,7 +168,7 @@ export default function Admin() {
 
   return (
     <div className="login">
-      <div className="haut"><div className="marque"><div className="logo img"><img src="/logo.png" alt="" /></div>My automation</div><h1>Espace administrateur</h1><p>Créer un client, encaisser (Fondeka), envoyer l'accès, gérer l'abonnement.</p></div><div className="corps" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div className="haut"><div className="marque"><div className="logo img"><img src="/logo.png" alt="" /></div>Hermes</div><h1>Espace administrateur</h1><p>Créer un client, encaisser (Fondeka), envoyer l'accès, gérer l'abonnement.</p></div><div className="corps" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div className="card"><label>Clé administrateur</label><input type="password" value={cle} onChange={e => { setCle(e.target.value); try { sessionStorage.setItem('ma_admin_cle', e.target.value); } catch {} }} required />
         <a className="btn sec" href="/admin/essais" style={{ display: 'block', textAlign: 'center', textDecoration: 'none', marginTop: 12, lineHeight: '28px' }}>📊 Suivi des essais gratuits</a></div>
 

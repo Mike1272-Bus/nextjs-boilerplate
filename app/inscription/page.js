@@ -19,7 +19,7 @@ export default function Inscription() {
     setFini(true); window.scrollTo(0, 0);
   };
 
-  const haut = <div className="haut"><div className="marque"><div className="logo img"><img src="/logo.png" alt="" /></div>My automation</div>
+  const haut = <div className="haut"><div className="marque"><div className="logo img"><img src="/logo.png" alt="" /></div>Hermes</div>
     <h1>{fini ? 'Merci ! 🎉' : 'Installer mon application'}</h1>
     <p>{fini ? 'Vos informations sont bien arrivées.' : '3 informations, 30 secondes. On prépare votre application tout de suite.'}</p></div>;
 

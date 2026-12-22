@@ -101,7 +101,7 @@ export default function Essais() {
   return (
     <div className="login essais">
       <div className="haut">
-        <div className="marque"><div className="logo img"><img src="/logo.png" alt="" /></div>My automation</div>
+        <div className="marque"><div className="logo img"><img src="/logo.png" alt="" /></div>Hermes</div>
         <h1>Suivi des essais</h1>
         <p>{donnees ? `${tous.length} essais gratuits · mis à jour à ${heure(donnees.maintenant)}` : 'Les essais gratuits de 7 jours, du plus urgent au moins urgent.'}</p>
       </div>
