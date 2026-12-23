@@ -31,6 +31,6 @@ if (typeof window !== 'undefined' && !window.__demo) {
 export default function Demo() {
   const [pret, setPret] = useState(false);
   useEffect(() => { const q = new URLSearchParams(location.search); const h = document.documentElement;
-    if (q.get('arr')) h.classList.add('v-' + q.get('arr')); if (q.get('nouveau')) h.classList.add('v-arr2'); setPret(true); }, []);
+    if (q.get('arr')) h.classList.add('v-' + q.get('arr')); if (q.get('nouveau')) h.classList.add('v-arr2'); if (q.get('ico')) h.dataset.ico = q.get('ico'); setPret(true); }, []);
   return pret ? <App /> : null;
 }

@@ -24,9 +24,14 @@ const P = {
   panier: { f: 'M6.3 7.5h14.2l-1.8 7.6a1.5 1.5 0 0 1-1.5 1.1H8.4z', s: 'M2.5 4h2.6l3.3 12.2h9a1.5 1.5 0 0 0 1.4-1.1l1.8-7.6H6.3', d: 'M9.5 20.2h.01M17 20.2h.01' },
   crayon: { f: 'M4 20v-3.6L15.2 5.2l3.6 3.6L7.6 20z', s: 'M4 20v-3.6L15.2 5.2l3.6 3.6L7.6 20zM12.8 7.6l3.6 3.6M13 20h7' },
   whatsapp: { f: 'M12 3.5a8.5 8.5 0 0 0-7.3 12.8L3.5 20.5l4.3-1.2A8.5 8.5 0 1 0 12 3.5z', s: 'M12 3.5a8.5 8.5 0 0 0-7.3 12.8L3.5 20.5l4.3-1.2A8.5 8.5 0 1 0 12 3.5zM9 9c0 3 3 6 6 6l1-1.5-2-1-1 .8c-1-.4-1.9-1.3-2.3-2.3l.8-1-1-2z' },
+  camion: { f: 'M2.5 6h11v9.5h-11z', s: 'M2.5 6h11v9.5h-11zM13.5 9h4l3 3.5v3h-7M7 19a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6zM17 19a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z' },
+  sacs: { f: 'M5 8h14l-1 12.5H6z', s: 'M5 8h14l-1 12.5H6zM9 10.5V6.5a3 3 0 0 1 6 0v4' },
+  tel: { f: 'M9 2.5h9v19H9z', s: 'M10 2.5h7a1 1 0 0 1 1 1v17a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-17a1 1 0 0 1 1-1zM2.5 12h8.5M8.5 9.5 11 12l-2.5 2.5', d: 'M13.5 18.5h.01' },
   cloche: { f: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z', s: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2.2 2.2 0 0 0 4 0' }
 };
+const icoDemo = () => typeof document !== 'undefined' && document.documentElement.dataset.ico;
 export function Icone({ n, t = 22, className, style }) {
+  if (n === 'arrivage' && icoDemo()) n = icoDemo();
   const i = P[n] || P.plus;
   return (
     <svg width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className} style={style}>
@@ -41,6 +46,7 @@ export function Icone({ n, t = 22, className, style }) {
 const I3D = new Set(['vente', 'panier', 'reception', 'stock', 'arrivage', 'clients', 'rapport', 'cloche', 'accueil', 'articles', 'parametres', 'argent', 'hausse']);
 export function Icone3D({ n, t = 30, className }) {
   const k = n === 'panier' ? 'vente' : n;
+  if (k === 'arrivage' && icoDemo()) return <img src={`/i3d/arrivage-${icoDemo()}-petit.webp`} width={t} height={t} alt="" aria-hidden="true" className={'i3d' + (className ? ' ' + className : '')} />;
   if (!I3D.has(k)) return <Icone n={n} t={Math.round(t * .75)} className={className} />;
   return <img src={`/i3d/${k}.webp`} width={t} height={t} alt="" aria-hidden="true" className={'i3d' + (className ? ' ' + className : '')} loading="lazy" decoding="async" />;
 }

@@ -138,7 +138,7 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger }
       </section>}
       {md.includes('arrivage') && <button className="action-vente" onClick={() => ouvrir('arrivage')}>
         <span className="tx"><span className="plus"><Icone n="arrivage" t={20} /></span><b>Nouvel arrivage</b><small>Prévenir vos clients sur WhatsApp</small></span>
-        <img className="ill-3d" src="/i3d/arrivage-grand.webp" alt="" width="128" height="128" />
+        <img className="ill-3d" src={typeof document !== 'undefined' && document.documentElement.dataset.ico ? `/i3d/arrivage-${document.documentElement.dataset.ico}.webp` : '/i3d/arrivage-grand.webp'} alt="" width="128" height="128" />
       </button>}
       <div className="titre-section"><h2>Raccourcis</h2></div>
       <div className="liste">{raccourcis(me).map(([id, ic, ti, s, ton]) => <Raccourci key={id} ic={ic} titre={ti} s={s} ton={ton} onClick={() => ouvrir(id)} />)}</div>
