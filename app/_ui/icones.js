@@ -38,7 +38,7 @@ export function Icone({ n, t = 22, className, style }) {
 }
 
 // Icônes en relief (Fluent Emoji 3D de Microsoft, licence MIT, voir public/i3d/LICENSE-fluentui-emoji.txt)
-const I3D = new Set(['vente', 'panier', 'reception', 'stock', 'arrivage', 'clients', 'rapport', 'cloche', 'accueil', 'articles', 'parametres', 'argent', 'hausse']);
+const I3D = new Set(['vente', 'panier', 'reception', 'stock', 'arrivage', 'clients', 'rapport', 'cloche', 'accueil', 'articles', 'parametres', 'argent', 'hausse', 'historique']);
 export function Icone3D({ n, t = 30, className }) {
   const k = n === 'panier' ? 'vente' : n;
   if (!I3D.has(k)) return <Icone n={n} t={Math.round(t * .75)} className={className} />;
