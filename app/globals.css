@@ -391,3 +391,9 @@ h1,h2,.entete .qui b,.caisse .total,.sc b,.bar h1,.titre-section h2,.graph .haut
 .v-arr2 .page:has(>.illus-tete) .card:has(.wa){background:var(--clair)}
 .v-arr2 .page:has(>.illus-tete) .card:has(.wa) h2{font-size:15px}
 .v-arr2 .page:has(>.illus-tete) .wa{background:#fff;border-radius:4px 18px 18px 18px;font-size:14.5px;box-shadow:0 6px 16px -10px rgba(17,26,90,.4);max-width:92%}
+.v-arr2 .page:has(>.illus-tete) .card:has(.chips) label:first-of-type+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--fond);border-radius:999px;padding:4px}
+.v-arr2 .page:has(>.illus-tete) .card:has(.chips) label:first-of-type+.chips button{box-shadow:none;background:transparent;min-height:36px;padding:6px 4px}
+.v-arr2 .page:has(>.illus-tete) .card:has(.chips) label:first-of-type+.chips button.on{background:var(--bleu);color:#fff;box-shadow:0 6px 14px -8px rgba(0,25,221,.8)}
+.v-arr2 .page:has(>.illus-tete) .card:has(.chips) label:nth-of-type(2)+.chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:2px 16px 4px;scrollbar-width:none}
+.v-arr2 .page:has(>.illus-tete) .card:has(.chips) label:nth-of-type(2)+.chips button{flex:none}
+.v-arr2 .page:has(>.illus-tete) .card:has(.chips) label:nth-of-type(2)+.chips button.on{background:var(--citron);color:var(--sur-citron)}
