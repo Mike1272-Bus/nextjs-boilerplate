@@ -371,3 +371,6 @@ input::placeholder,textarea::placeholder{color:#8f94a0}
 .essai .active{color:var(--vert);font-weight:700;font-size:13.5px}
 .essai .pas-active{color:var(--gris);font-weight:600;font-size:13.5px}
 .essai .wa{background:#128c4a;color:#fff;border-radius:999px;padding:10px 16px;font-weight:650;font-size:14px;text-decoration:none;white-space:nowrap}
+/* Police Outfit (titres et montants), validée par Mike sur l'aperçu de la nouvelle version */
+h1,h2,.entete .qui b,.caisse .total,.sc b,.bar h1,.titre-section h2,.graph .haut b,.card h2,.fiche .prix,.empty b,.sheet h2,.total-vente b,.login h1,.gros-vendre,.anneau-t b,.perf-v,.action-vente b{font-family:'Outfit','DM Sans',system-ui,sans-serif;font-weight:800;letter-spacing:-.01em}
+.fiche .prix small{font-family:var(--police);font-weight:500}
