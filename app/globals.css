@@ -375,12 +375,12 @@ input::placeholder,textarea::placeholder{color:#8f94a0}
 h1,h2,.entete .qui b,.caisse .total,.sc b,.bar h1,.titre-section h2,.graph .haut b,.card h2,.fiche .prix,.empty b,.sheet h2,.total-vente b,.login h1,.gros-vendre,.anneau-t b,.perf-v,.action-vente b{font-family:'Outfit','DM Sans',system-ui,sans-serif;font-weight:800;letter-spacing:-.01em}
 .fiche .prix small{font-family:var(--police);font-weight:500}
 /* Écran de connexion : tout tient sur un écran de téléphone, sans défiler */
-.login.connexion .haut{padding:16px 20px 50px}
-.login.connexion .haut .illus-img{max-width:190px;margin:-6px auto 0}
-.login.connexion h1{font-size:27px;margin-top:2px}
+.login.connexion .haut{padding:18px 20px 54px}
+.login.connexion .haut .illus-img{max-width:205px;margin:-4px auto 0}
+.login.connexion h1{font-size:28px;margin-top:4px}
 .login.connexion .haut p{font-size:14px;margin-top:6px}
 .login.connexion>form{margin-bottom:12px}
-.login.connexion label{margin:10px 0 5px;font-size:13.5px}
-.login.connexion input{min-height:48px;padding:10px 16px}
-.login.connexion .btn{min-height:50px;padding:12px 20px}
+.login.connexion label{margin:11px 0 6px;font-size:13.5px}
+.login.connexion input{min-height:50px;padding:11px 16px}
+.login.connexion .btn{min-height:52px;padding:13px 20px}
 .login.connexion .aide{margin-top:10px;font-size:13px}
