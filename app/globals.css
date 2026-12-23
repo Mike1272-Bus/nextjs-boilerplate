@@ -384,3 +384,8 @@ h1,h2,.entete .qui b,.caisse .total,.sc b,.bar h1,.titre-section h2,.graph .haut
 .login.connexion input{min-height:50px;padding:11px 16px}
 .login.connexion .btn{min-height:52px;padding:13px 20px}
 .login.connexion .aide{margin-top:10px;font-size:13px}
+
+/* Bouton Nouvel arrivage de l'accueil : vert menthe, pastille bleue */
+.action-vente{background:var(--citron);color:var(--sur-citron)}
+.action-vente small{color:#0b4d38}
+.action-vente .plus{background:var(--bleu);color:#fff}
