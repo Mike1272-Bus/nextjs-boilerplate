@@ -17,7 +17,7 @@ function Login({ onOk }) {
     catch (x) { setErr(x.message); } finally { setBusy(false); }
   };
   return (
-    <div className="login">
+    <div className="login connexion">
       <div className="haut">
         <div className="marque"><div className="logo img"><img src="/logo-hermes.png" alt="" /></div>Hermes</div>
         <img className="illus-img" src="/illus-connexion.webp" alt="" width="640" height="601" />
