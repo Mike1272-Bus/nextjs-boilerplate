@@ -374,3 +374,20 @@ input::placeholder,textarea::placeholder{color:#8f94a0}
 /* Police Outfit (titres et montants), validée par Mike sur l'aperçu de la nouvelle version */
 h1,h2,.entete .qui b,.caisse .total,.sc b,.bar h1,.titre-section h2,.graph .haut b,.card h2,.fiche .prix,.empty b,.sheet h2,.total-vente b,.login h1,.gros-vendre,.anneau-t b,.perf-v,.action-vente b{font-family:'Outfit','DM Sans',system-ui,sans-serif;font-weight:800;letter-spacing:-.01em}
 .fiche .prix small{font-family:var(--police);font-weight:500}
+/* Variantes d'aperçu (branche de démonstration uniquement) */
+.v-bleu .action-vente{background:var(--bleu);color:#fff}.v-bleu .action-vente small{color:rgba(255,255,255,.8)}.v-bleu .action-vente .plus{background:#fff;color:var(--bleu)}
+.v-menthe .action-vente{background:var(--citron);color:var(--sur-citron)}.v-menthe .action-vente small{color:#0b4d38}.v-menthe .action-vente .plus{background:var(--bleu);color:#fff}
+.v-arr2 .page:has(>.illus-tete) .illus-tete{background:var(--bleu);color:#fff;padding:14px 16px}
+.v-arr2 .page:has(>.illus-tete) .illus-tete svg{width:92px}
+.v-arr2 .page:has(>.illus-tete) .illus-tete p{color:rgba(255,255,255,.82);font-size:13.5px}.v-arr2 .page:has(>.illus-tete) .illus-tete b{color:#fff;font-family:'Outfit','DM Sans',sans-serif;font-weight:800;font-size:18px}
+.v-arr2 .page:has(>.illus-tete) .illus-tete .lt-c{fill:color-mix(in srgb,#fff 20%,var(--bleu))}
+.v-arr2 .page:has(>.illus-tete) .card:has(.chips){counter-reset:etape;padding:4px 16px 18px}
+.v-arr2 .page:has(>.illus-tete) .card:has(.chips) label{counter-increment:etape;display:flex;align-items:center;gap:10px;font-family:'Outfit','DM Sans',sans-serif;font-weight:800;font-size:16px;margin:18px 0 10px}
+.v-arr2 .page:has(>.illus-tete) .card:has(.chips) label::before{content:counter(etape);width:26px;height:26px;border-radius:50%;background:var(--citron);color:var(--sur-citron);display:grid;place-items:center;font-size:13px;flex:none}
+.v-arr2 .page:has(>.illus-tete) .chips{gap:8px}
+.v-arr2 .page:has(>.illus-tete) .chips button{min-height:38px;padding:7px 15px;font-size:13.5px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--ligne);color:var(--encre)}
+.v-arr2 .page:has(>.illus-tete) .chips button.on{background:var(--bleu);color:#fff;box-shadow:none}
+.v-arr2 .page:has(>.illus-tete) textarea{background:var(--fond);border:0;border-radius:18px;font-size:15px;min-height:104px}
+.v-arr2 .page:has(>.illus-tete) .card:has(.wa){background:var(--clair)}
+.v-arr2 .page:has(>.illus-tete) .card:has(.wa) h2{font-size:15px}
+.v-arr2 .page:has(>.illus-tete) .wa{background:#fff;border-radius:4px 18px 18px 18px;font-size:14.5px;box-shadow:0 6px 16px -10px rgba(17,26,90,.4);max-width:92%}
