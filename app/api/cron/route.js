@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db, construireRapport, texteRapport, envoyerWhatsApp, notifierN8n, abonnementValide } from '../../../lib/server';
 import { creerFacture, lienFacture, suivreFondeka } from '../../../lib/paiement';
 import { fondekaActif } from '../../../lib/fondeka';
+import { envoyerAlerte } from '../../../lib/alerte';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,7 +48,10 @@ export async function GET(req) {
     }
   }
   const fondeka = await rattraperFondeka(sb);
-  return NextResponse.json({ ok: true, envoyes, fondeka });
+  // Alerte email à Mike : clients dont le dernier jour est demain (un seul récapitulatif, rien au client)
+  let alerte = null;
+  try { alerte = await envoyerAlerte(sb); } catch (err) { console.error('alerte email :', err?.message || err); alerte = { envoye: false, raison: 'erreur' }; }
+  return NextResponse.json({ ok: true, envoyes, fondeka, alerte });
 }
 
 // Paiements Fondeka restés ouverts (message de Fondeka perdu, page du client fermée…) : relus une fois par soir

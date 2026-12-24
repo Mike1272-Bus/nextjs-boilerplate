@@ -8,6 +8,7 @@ import {
   journaliser, suivi, enEssai, ESSAI_JOURS, changerFinAbonnement
 } from '../../../lib/server';
 import { creerFacture, appliquerPaiement, suivreFondeka, lirePaiementFondeka } from '../../../lib/paiement';
+import { alerteActive, envoyerAlerte } from '../../../lib/alerte';
 import { fondekaActif, fondekaEnvironnement, METHODES, telFondeka, devis, encaisser, messageErreur, STATUTS, TERMINAUX } from '../../../lib/fondeka';
 
 export const dynamic = 'force-dynamic';
@@ -568,6 +569,14 @@ const actions = {
     if (b.pin !== undefined && b.pin !== '' && p?.[0]) await sb.from('utilisateurs').update({ pin_hash: hashPin(b.pin) }).eq('id', p[0].id);
     const { id, ...ent } = data;
     return { type, facture_id, entreprise: { ...avecEssai(ent), patron_nom: p?.[0]?.nom || '' } };
+  },
+
+  // Alerte email (à Mike seul) : état, ou envoi immédiat de l'alerte de demain pour tester
+  async admin_alerte(sb, b) {
+    admin(b);
+    if (!alerteActive()) return { active: false };
+    if (!b.envoyer) return { active: true };
+    return { active: true, ...(await envoyerAlerte(sb, { forcer: true })) };
   },
 
   // Clients dont l'essai ou le mois se termine dans 2 jours ou moins, ou est terminé depuis 7 jours au plus
