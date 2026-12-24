@@ -69,6 +69,15 @@ export default function Admin() {
   const [pp, setPp] = useState({ nom: '', mpesa: '', airtel: '', orange: '', mtn: '', fondeka_install_10: '', fondeka_install_15: '', fondeka_install_20: '', fondeka_mensuel: '' }); const [msgP, setMsgP] = useState('');
   const [aVerifier, setAVerifier] = useState(null);
   const [rappels, setRappels] = useState(null);
+  const [alerteMsg, setAlerteMsg] = useState('');
+  const testerAlerte = async () => {
+    setAlerteMsg('Envoi…');
+    const j = await post('admin_alerte', { admin_key: cle, envoyer: true });
+    if (!j.ok) return setAlerteMsg('❌ ' + j.erreur);
+    if (!j.active) return setAlerteMsg('Pas encore réglée : il manque RESEND_API_KEY ou ALERTE_EMAIL dans Vercel.');
+    setAlerteMsg(j.envoye ? `✅ Email envoyé (${j.clients} client${j.clients > 1 ? 's' : ''} pour demain). Regarde ta boîte, et les spams la première fois.`
+      : `❌ Email non envoyé : ${j.message || j.raison}`);
+  };
   const chargerRappels = async () => { const j = await post('admin_rappels', { admin_key: cle }); if (!j.ok) return setMsg2('❌ ' + j.erreur); setRappels(j.rappels); };
   const factureRappel = async x => { const j = await post('admin_facture_creer', { code: x.code, type: 'mensuel', admin_key: cle }); if (!j.ok) return alert(j.erreur);
     setRappels(rs => rs.map(r => r.code === x.code ? { ...r, facture: j.facture_id } : r)); };
@@ -204,6 +213,13 @@ export default function Admin() {
             {!x.facture ? <button type="button" className="btn petit" style={{ marginTop: 8 }} onClick={() => factureRappel(x)}>📄 Préparer la facture du mois ({x.montant_mensuel} $)</button>
               : <Envoyer tel={x.whatsapp_patron} texte={MSG.rappel(x, lienF(x.facture))}>📤 Envoyer le rappel sur WhatsApp</Envoyer>}
           </div>)))}
+      </div>
+
+      <div className="card">
+        <h2 style={{ marginBottom: 6 }}>✉️ Alerte par email</h2>
+        <p>Chaque soir à 20h, tu reçois un email avec les clients dont l'essai ou l'abonnement se termine le lendemain. Rien n'est envoyé aux clients.</p>
+        <button type="button" className="btn sec" style={{ marginTop: 8 }} onClick={testerAlerte}>M'envoyer l'alerte de demain maintenant</button>
+        {alerteMsg && <p style={{ marginTop: 10, fontWeight: 700 }}>{alerteMsg}</p>}
       </div>
 
       <div className="card">
