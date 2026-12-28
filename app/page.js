@@ -10,6 +10,8 @@ import { Clients, Arrivage, Parametres } from './_ui/e3';
 import { Animations, Ecran, Notification } from './_ui/anim';
 import { useSupervision, ControleSupervision } from './_ui/supervision';
 import { LogoBoutique } from './_ui/profil';
+import { Icone3D } from './_ui/icones';
+import { useBureau } from './_ui/bureau';
 export default function App() {
   const [me, setMe] = useState(null);
   const [etat, setEtat] = useState('chargement');
@@ -31,6 +33,19 @@ export default function App() {
   useEffect(() => { const f = () => setVue('accueil'); window.addEventListener('popstate', f); return () => window.removeEventListener('popstate', f); }, []);
   const retour = useCallback(() => { if (history.state?.vue) history.back(); else setVue('accueil'); }, []);
 
+  // Ordinateur : touche V = nouvelle vente (sauf quand on écrit dans un champ)
+  useEffect(() => {
+    if (etat !== 'ok' || !(me?.entreprise?.modules || []).includes('stock')) return;
+    const f = e => {
+      if (e.key !== 'v' && e.key !== 'V') return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const t = e.target, tag = (t?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || t?.isContentEditable || document.querySelector('[role="dialog"]')) return;
+      if (vue !== 'vente') { e.preventDefault(); ouvrir('vente'); }
+    };
+    window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f);
+  }, [etat, me, vue, ouvrir]);
+
   const charger = useCallback(async () => {
     appliquerCouleurs(null);
     try { const j = await api('me'); appliquerCouleurs(j.entreprise); setMe(j); setEtat('ok'); }
@@ -51,7 +66,8 @@ export default function App() {
     articles: <Articles {...P} />, rapport: <Rapport {...P} />, historique: <Historique {...P} />, clients: <Clients {...P} />,
     arrivage: <Arrivage {...P} />, parametres: <Parametres {...P} /> };
   return (
-    <Animations><div className="app">
+    <Animations><div className={'app' + (vue === 'accueil' ? ' sur-accueil' : '')}>
+      <MenuLateral me={me} vue={vue} ouvrir={v => v === vue ? null : v === 'accueil' ? retour() : ouvrir(v)} onLogout={async () => { await api('logout'); setEtat('login'); }} />
       <Ecran id={vue} sens={vue === 'accueil' ? -1 : 1}>
         {vue === 'accueil' ? <Accueil {...P} ouvrir={ouvrir} onLogout={async () => { await api('logout'); setEtat('login'); }} /> : ecrans[vue]}
       </Ecran>
@@ -82,5 +98,38 @@ function Onglets({ me, vue, ouvrir, plus }) {
           <span className="ico">{actif === id && <m.span layoutId="pastille-nav" className="fondu" transition={{ type: 'spring', stiffness: 520, damping: 40 }} />}<Icone n={ic} t={22} /><span className="lbl">{l}</span></span>
         </button>))}
     </nav>
+  );
+}
+
+
+// Ordinateur : menu à gauche (caché sur téléphone, où la barre du bas reste)
+function MenuLateral({ me, vue, ouvrir, onLogout }) {
+  const bureau = useBureau();
+  const [install, setInstall] = useState(null);
+  useEffect(() => {
+    if (!bureau) return;
+    const f = e => { e.preventDefault(); setInstall(e); };
+    window.addEventListener('beforeinstallprompt', f); return () => window.removeEventListener('beforeinstallprompt', f);
+  }, [bureau]);
+  if (!bureau) return null;
+  const md = me.entreprise.modules || [];
+  const liens = [['accueil', 'accueil', 'Accueil']];
+  if (md.includes('stock')) liens.push(['stock', 'stock', 'Stock']);
+  const autres = raccourcis(me).map(([id, ic, ti]) => [id, ic, ti]);
+  const i = autres.findIndex(x => x[0] === 'clients' || x[0] === 'parametres');
+  if (md.includes('arrivage')) autres.splice(i < 0 ? autres.length : i, 0, ['arrivage', 'arrivage', 'Arrivage']);
+  const ini = String(me.user.nom || '?').trim().split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase();
+  const lien = ([id, ic, ti]) => <button key={id} className={vue === id ? 'on' : ''} aria-current={vue === id ? 'page' : undefined} onClick={() => ouvrir(id)}><Icone3D n={ic} t={28} />{ti}</button>;
+  return (
+    <aside className="menu-l" aria-label="Menu">
+      <div className="marque"><img src="/logo-hermes.png" alt="" />Hermes</div>
+      {md.includes('stock') && <button className="vendre-menu" onClick={() => ouvrir('vente')}><span className="rp"><Icone3D n="vente" t={30} /></span>Nouvelle vente</button>}
+      <nav>{liens.map(lien)}<div className="sep" />{autres.map(lien)}</nav>
+      <div className="bas">
+        {install && <button className="installer" onClick={async () => { install.prompt(); try { await install.userChoice; } catch {} setInstall(null); }}><Icone n="plus" t={18} /><span><b>Installer Hermes</b><br />sur cet ordinateur</span></button>}
+        <div className="qui-menu"><span className="av">{me.user.photo ? <img src={me.user.photo} alt="" /> : ini}</span><span className="t"><b>{me.user.nom}</b><small>{me.user.role === 'patron' ? 'Responsable' : 'Vendeur'}</small></span>
+          <button onClick={onLogout} aria-label="Se déconnecter" title="Se déconnecter"><Icone n="sortir" t={20} /></button></div>
+      </div>
+    </aside>
   );
 }

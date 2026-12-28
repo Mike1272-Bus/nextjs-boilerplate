@@ -6,34 +6,111 @@ import { Icone, Icone3D } from './icones';
 import { Boutique, Caisse, Cartons, Annonce } from './illus';
 import { CaisseBandeau } from './supervision';
 import { Avatar, FeuilleProfil } from './profil';
+import { useBureau } from './bureau';
 
+// Écran d'entrée : « Se connecter » ou « Créer mon compte » (essai gratuit de 7 jours, sans validation de My automation)
 function Login({ onOk }) {
+  const [mode, setMode] = useState('connexion');
   const [f, setF] = useState({ code: '', nom: '', pin: '' });
-  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
-  useEffect(() => { try { const s = JSON.parse(localStorage.getItem('ma_login') || '{}'); setF(x => ({ ...x, code: s.code || '', nom: s.nom || '' })); } catch {} }, []);
+  const [n, setN] = useState({ entreprise: '', responsable: '', whatsapp: '', pin: '', pin2: '', accord_whatsapp: false, site: '' });
+  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [pret, setPret] = useState(null); const [copie, setCopie] = useState(false);
+  useEffect(() => {
+    try { const s = JSON.parse(localStorage.getItem('ma_login') || '{}'); setF(x => ({ ...x, code: s.code || '', nom: s.nom || '' })); } catch {}
+    try { if (new URLSearchParams(location.search).get('compte') === 'nouveau') setMode('inscription'); } catch {}
+  }, []);
+  const changer = m => { setMode(m); setErr(''); try { history.replaceState(null, '', m === 'inscription' ? '/?compte=nouveau' : '/'); } catch {} };
   const go = async e => {
     e.preventDefault(); setBusy(true); setErr('');
     try { await api('login', f); try { localStorage.setItem('ma_login', JSON.stringify({ code: f.code, nom: f.nom })); } catch {} onOk(); }
     catch (x) { setErr(x.message); } finally { setBusy(false); }
   };
+  const creer = async e => {
+    e.preventDefault(); setErr('');
+    if (n.pin !== n.pin2) return setErr('Les deux codes PIN ne sont pas les mêmes.');
+    if (!n.accord_whatsapp) return setErr('Cochez la case pour recevoir vos rapports et alertes sur WhatsApp.');
+    setBusy(true);
+    try {
+      const r = await api('compte_creer', n);
+      try { localStorage.setItem('ma_login', JSON.stringify({ code: r.code, nom: r.responsable })); } catch {}
+      setF(x => ({ ...x, code: r.code, nom: r.responsable })); setPret(r); try { history.replaceState(null, '', '/'); } catch {} window.scrollTo(0, 0);
+    } catch (x) {
+      setErr(x.message);
+      if (x.deja) { setF(y => ({ ...y, code: '', nom: n.responsable })); setMode('connexion'); }
+    } finally { setBusy(false); }
+  };
+  const copier = async () => { try { await navigator.clipboard.writeText(pret.code); setCopie(true); setTimeout(() => setCopie(false), 2500); } catch {} };
+  const finFr = pret?.essai_fin ? new Date(pret.essai_fin + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }) : '';
+  const set = k => e => setN({ ...n, [k]: e.target.value });
+  const marque = <div className="marque"><div className="logo img"><img src="/logo-hermes.png" alt="" /></div>Hermes</div>;
+  const bascule = <div className="bascule" role="tablist" aria-label="Choix">
+    <button type="button" role="tab" aria-selected={mode === 'connexion'} className={mode === 'connexion' ? 'on' : ''} onClick={() => changer('connexion')}>Se connecter</button>
+    <button type="button" role="tab" aria-selected={mode === 'inscription'} className={mode === 'inscription' ? 'on' : ''} onClick={() => changer('inscription')}>Créer mon compte</button></div>;
+  const erreur = err && <p className="erreur" role="alert"><Icone n="non" t={18} />{err}</p>;
+
+  if (pret) return (
+    <div className="login connexion entree">
+      <div className="haut">{marque}<img className="illus-img" src="/illus-connexion.webp" alt="" width="640" height="601" />
+        <h1>Votre compte est prêt</h1><p>Votre essai gratuit court jusqu'au {finFr}.</p></div>
+      <div className="corps"><div className="card">
+        <p style={{ fontWeight: 600, textAlign: 'center' }}>Votre code entreprise</p>
+        <div className="code-geant">{pret.code}</div>
+        <p className="muted" style={{ textAlign: 'center', fontSize: 14 }}>Gardez-le : avec votre nom et votre PIN, il sert à vous connecter sur un autre téléphone ou sur ordinateur.</p>
+        <ul className="etapes-ok">
+          {pret.whatsapp_envoye && <li><span><Icone n="ok" t={15} /></span>Code envoyé sur votre WhatsApp</li>}
+          <li><span><Icone n="ok" t={15} /></span>Boutique créée : {pret.nom}</li>
+          <li><span><Icone n="ok" t={15} /></span>Vous êtes déjà connecté</li></ul>
+        <div style={{ height: 8 }} /><button className="btn" onClick={onOk}>Ouvrir mon application</button>
+        <div style={{ height: 10 }} /><button className="btn sec" onClick={copier}>{copie ? 'Code copié' : 'Copier mon code'}</button>
+      </div></div>
+    </div>);
+
   return (
-    <div className="login connexion">
+    <div className="login connexion entree">
       <div className="haut">
-        <div className="marque"><div className="logo img"><img src="/logo-hermes.png" alt="" /></div>Hermes</div>
+        {marque}
         <img className="illus-img" src="/illus-connexion.webp" alt="" width="640" height="601" />
-        <h1>Votre boutique, dans votre poche</h1>
-        <p>Ventes, stock et clients, à jour à chaque vente.</p>
+        <h1><span className="tel-seul">Votre boutique, dans votre poche</span><span className="pc-seul">Votre boutique, sur grand écran</span></h1>
+        <p><span className="tel-seul">{mode === 'inscription' ? 'Créez votre compte en 1 minute. 7 jours gratuits.' : 'Ventes, stock et clients, à jour à chaque vente.'}</span>
+          <span className="pc-seul">Ventes, stock et clients au même endroit, sur votre téléphone et sur votre ordinateur.</span></p>
+        <div className="points pc-seul"><span><Icone n="ok" t={18} />7 jours gratuits</span><span><Icone n="ok" t={18} />Sans rien payer</span><span><Icone n="ok" t={18} />Prêt en 1 minute</span></div>
       </div>
-      <form onSubmit={go}>
-        <div className="card">
-          <label htmlFor="c">Code de l'entreprise</label><input id="c" value={f.code} onChange={e => setF({ ...f, code: e.target.value })} placeholder="ex : KAP05" autoCapitalize="characters" autoComplete="organization" required />
-          <label htmlFor="n">Votre nom</label><input id="n" value={f.nom} onChange={e => setF({ ...f, nom: e.target.value })} placeholder="ex : Patrick" autoComplete="username" required />
-          <label htmlFor="p">Code PIN</label><input id="p" value={f.pin} onChange={e => setF({ ...f, pin: e.target.value })} inputMode="numeric" type="password" maxLength={6} placeholder="4 à 6 chiffres" autoComplete="current-password" required />
-          {err && <p className="erreur" role="alert"><Icone n="non" t={18} />{err}</p>}
-          <div style={{ height: 16 }} /><button className="btn" disabled={busy}>{busy ? 'Connexion…' : 'Se connecter'}</button>
-        </div>
-        <p className="aide">Pas encore de code ? Demandez-le à My automation.</p>
-      </form>
+      {mode === 'connexion' ? (
+        <form onSubmit={go}>
+          <div className="card">
+            <h2 className="pc-seul titre-form">Se connecter</h2>
+            {bascule}
+            <label htmlFor="c">Code de l'entreprise</label><input id="c" value={f.code} onChange={e => setF({ ...f, code: e.target.value })} placeholder="ex : KAP05" autoCapitalize="characters" autoComplete="organization" required />
+            <label htmlFor="n">Votre nom</label><input id="n" value={f.nom} onChange={e => setF({ ...f, nom: e.target.value })} placeholder="ex : Patrick" autoComplete="username" required />
+            <label htmlFor="p">Code PIN</label><input id="p" value={f.pin} onChange={e => setF({ ...f, pin: e.target.value })} inputMode="numeric" type="password" maxLength={6} placeholder="4 à 6 chiffres" autoComplete="current-password" required />
+            {erreur}
+            <div style={{ height: 16 }} /><button className="btn" disabled={busy}>{busy ? 'Connexion…' : 'Se connecter'}</button>
+          </div>
+          <p className="aide">Pas encore de compte ? <a href="/?compte=nouveau" onClick={e => { e.preventDefault(); changer('inscription'); }}>Créer mon compte gratuit</a><br />
+            Code oublié ? <a href={`https://wa.me/243831710181?text=${encodeURIComponent("Bonjour Mike, j'ai oublié mon code Hermes.")}`} target="_blank" rel="noreferrer">Écrire à My automation</a></p>
+        </form>
+      ) : (
+        <form onSubmit={creer}>
+          <div className="card">
+            <h2 className="pc-seul titre-form">Créer mon compte</h2><p className="pc-seul sous-form">Votre essai gratuit commence tout de suite.</p>
+            {bascule}
+            <input value={n.site} onChange={set('site')} tabIndex={-1} autoComplete="off" style={{ position: 'absolute', left: -9999, opacity: 0 }} aria-hidden="true" />
+            <label htmlFor="ie">Nom de votre boutique</label><input id="ie" value={n.entreprise} onChange={set('entreprise')} placeholder="ex : Boutique Kapenda" autoComplete="organization" required maxLength={80} />
+            <div className="deux nom-tel">
+              <div><label htmlFor="ir">Votre nom</label><input id="ir" value={n.responsable} onChange={set('responsable')} placeholder="ex : Patrick" autoComplete="name" required maxLength={80} /></div>
+              <div><label htmlFor="iw">Votre numéro WhatsApp</label><input id="iw" value={n.whatsapp} onChange={set('whatsapp')} inputMode="tel" placeholder="ex : 0812345678" autoComplete="tel" required /></div>
+            </div>
+            <div className="deux">
+              <div><label htmlFor="ip">Choisissez un code PIN</label><input id="ip" value={n.pin} onChange={e => setN({ ...n, pin: e.target.value.replace(/\D/g, '') })} inputMode="numeric" type="password" minLength={4} maxLength={6} placeholder="4 à 6 chiffres" autoComplete="new-password" required /></div>
+              <div><label htmlFor="ip2">Retapez le code PIN</label><input id="ip2" value={n.pin2} onChange={e => setN({ ...n, pin2: e.target.value.replace(/\D/g, '') })} inputMode="numeric" type="password" minLength={4} maxLength={6} placeholder="encore une fois" autoComplete="new-password" required /></div>
+            </div>
+            <label className="coche"><input type="checkbox" checked={n.accord_whatsapp} onChange={e => setN({ ...n, accord_whatsapp: e.target.checked })} />J'accepte de recevoir mes rapports et alertes Hermes sur WhatsApp.</label>
+            {erreur}
+            <div style={{ height: 16 }} /><button className="btn" disabled={busy}>{busy ? 'Création…' : 'Créer mon compte gratuit'}</button>
+            <div className="offre tel-seul"><Icone n="ok" t={20} /><div><b>7 jours gratuits, sans payer</b>Ensuite 10 $ par mois si l'application vous plaît.</div></div>
+          </div>
+          <p className="aide">Déjà un compte ? <a href="/" onClick={e => { e.preventDefault(); changer('connexion'); }}>Se connecter</a></p>
+        </form>
+      )}
     </div>
   );
 }
@@ -88,11 +165,12 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger }
   const bandeau = reste !== null && (me.entreprise.essai || reste <= 3);
   const h = new Date().getHours(); const salut = h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir';
   const ini = String(me.user.nom || '?').trim().split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase();
-  return (<>
+  return (<div className="accueil">
     <header className="bande">
       <div className="entete">
         <button className="avatar-btn" onClick={() => setProfil(true)} aria-label="Mon profil et ma photo"><Avatar nom={me.user.nom} photo={me.user.photo} />{!me.user.photo && <span className="avatar-plus"><Icone n="plus" t={12} /></span>}</button>
         <div className="qui"><small>{salut}, {me.user.nom}</small><b>{me.entreprise.nom}</b></div>
+        {md.includes('stock') && <button className="gros-vendre pc-seul" onClick={() => ouvrir('vente')}><span className="rond-p"><Icone3D n="vente" t={44} /></span>Nouvelle vente<kbd>touche V</kbd><Icone n="plus" t={28} /></button>}
         <button className="rond" onClick={onLogout} aria-label="Se déconnecter"><Icone n="sortir" t={21} /></button>
       </div>
       {md.includes('stock') && (t ? (
@@ -140,11 +218,32 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger }
         <span className="tx"><span className="plus"><Icone n="arrivage" t={20} /></span><b>Nouvel arrivage</b><small>Prévenir vos clients sur WhatsApp</small></span>
         <img className="ill-3d" src="/i3d/arrivage-grand.webp" alt="" width="128" height="128" />
       </button>}
-      <div className="titre-section"><h2>Raccourcis</h2></div>
-      <div className="liste">{raccourcis(me).map(([id, ic, ti, s, ton]) => <Raccourci key={id} ic={ic} titre={ti} s={s} ton={ton} onClick={() => ouvrir(id)} />)}</div>
+      {md.includes('stock') && <StockASurveiller me={me} ouvrir={ouvrir} />}
+      <div className="raccourcis-bloc"><div className="titre-section"><h2>Raccourcis</h2></div>
+      <div className="liste">{raccourcis(me).map(([id, ic, ti, s, ton]) => <Raccourci key={id} ic={ic} titre={ti} s={s} ton={ton} onClick={() => ouvrir(id)} />)}</div></div>
     </div>
     <FeuilleProfil me={me} ouvert={profil} fermer={() => setProfil(false)} notif={notif} recharger={recharger} />
-  </>);
+  </div>);
+}
+
+// Ordinateur seulement : les articles à commander, en tableau (sur téléphone, l'écran Stock fait ce travail)
+function StockASurveiller({ me, ouvrir }) {
+  const bureau = useBureau();
+  const [articles, setArticles] = useState(null);
+  useEffect(() => { if (bureau) api('articles').then(j => setArticles(j.articles)).catch(() => setArticles([])); }, [bureau]);
+  if (!bureau) return null;
+  const d = me.entreprise.devise, ids = me.user.role === 'vendeur' && me.user.boutique_id ? [me.user.boutique_id] : me.boutiques.map(b => b.id);
+  const qte = a => ids.reduce((t, id) => t + (a.stock?.[id] ?? 0), 0);
+  const liste = (articles || []).map(a => ({ a, q: qte(a) })).filter(x => x.q <= x.a.seuil_alerte).sort((x, y) => x.q - y.q).slice(0, 6);
+  return (
+    <section className="bloc surveiller" aria-label="Stock à surveiller">
+      <h3>Stock à surveiller <button onClick={() => ouvrir('stock')}>Voir tout le stock</button></h3>
+      {articles === null ? <div className="squelette" style={{ height: 160 }} aria-busy="true" /> : !liste.length ? <p className="muted" style={{ padding: '6px 2px 4px' }}>Rien à commander : tous vos articles sont au-dessus du seuil d'alerte.</p> :
+        <table className="tableau"><thead><tr><th>Article</th><th>Catégorie</th><th>Prix</th><th>En stock</th><th></th></tr></thead>
+          <tbody>{liste.map(({ a, q }) => <tr key={a.id}><td><b>{a.nom}</b></td><td>{a.categorie || '—'}</td><td>{money(a.prix_vente, d)}</td><td>{q}</td>
+            <td><span className={'badge ' + (q <= 0 ? 'zero' : 'bas')}>{q <= 0 ? 'Rupture' : 'À commander'}</span></td></tr>)}</tbody></table>}
+    </section>
+  );
 }
 
 function Mouvement({ me, notif, retour, type, sup, ouvrirControle }) {
@@ -192,7 +291,7 @@ function Mouvement({ me, notif, retour, type, sup, ouvrirControle }) {
               style={n ? { background: 'var(--bleu)', color: '#fff', marginLeft: 6 } : null}>{n ? n : '+'}</button>
           </div>); })}</div>}
     </div>
-    {lignes.length > 0 && !ouvert && <div style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', width: '100%', maxWidth: 560, bottom: 'calc(84px + env(safe-area-inset-bottom))', padding: '10px 16px', zIndex: 35 }}>
+    {lignes.length > 0 && !ouvert && <div className="barre-panier" style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', width: '100%', maxWidth: 560, bottom: 'calc(84px + env(safe-area-inset-bottom))', padding: '10px 16px', zIndex: 35 }}>
       <button className={'btn' + (vente ? '' : ' vert')} onClick={() => setOuvert(true)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 10px 28px -8px rgba(18,24,51,.45)' }}>
         <span>{nbArt} article(s) · voir le panier</span>{vente && <b>{money(total, d)}</b>}</button></div>}
     <Feuille onClose={() => setOuvert(false)}>{ouvert && <>

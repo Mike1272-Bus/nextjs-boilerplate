@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import {
   db, Erreur, hashPin, checkPin, signSession, readSession, normTel,
   whatsappActif, envoyerWhatsApp, construireRapport, texteRapport,
@@ -8,7 +8,7 @@ import {
   journaliser, suivi, enEssai, ESSAI_JOURS, changerFinAbonnement
 } from '../../../lib/server';
 import { creerFacture, appliquerPaiement, suivreFondeka, lirePaiementFondeka } from '../../../lib/paiement';
-import { alerteActive, envoyerAlerte } from '../../../lib/alerte';
+import { alerteActive, envoyerAlerte, alerteNouveauCompte } from '../../../lib/alerte';
 import { fondekaActif, fondekaEnvironnement, METHODES, telFondeka, devis, encaisser, messageErreur, STATUTS, TERMINAUX } from '../../../lib/fondeka';
 
 export const dynamic = 'force-dynamic';
@@ -96,6 +96,55 @@ async function boutiqueAutorisee(sb, u, e, boutiqueId) {
   if (!data) throw new Erreur('Choisissez une boutique.');
   return data;
 }
+
+// Création d'un client (entreprise, boutiques, responsable, essai) : utilisée par /admin et par « Créer mon compte »
+async function creerClient(sb, b) {
+  const code = txt(b.code, 40).toUpperCase().replace(/\s+/g, '');
+  if (!code || !txt(b.nom) || !txt(b.patron_nom) || !/^\d{4,6}$/.test(String(b.patron_pin))) throw new Erreur('Code, nom, responsable et PIN (4 à 6 chiffres) obligatoires.');
+  const modules = Array.isArray(b.modules) && b.modules.length ? b.modules : ['stock', 'arrivage'];
+  // Par défaut : installation offerte + essai gratuit de 7 jours, puis abonnement mensuel
+  const essai = b.essai !== false;
+  const payee = essai || b.installation_payee === true;
+  const fin = essai ? ajouterJours(aujourdhui(), ESSAI_JOURS)
+    : /^\d{4}-\d{2}-\d{2}$/.test(b.abonnement_fin || '') ? b.abonnement_fin : (payee ? ajouterJours(aujourdhui(), 30) : null);
+  if (essai) b = { ...b, frais_installation: 0 };
+  const { data: e, error } = await sb.from('entreprises').insert({ code, nom: txt(b.nom), modules, whatsapp_patron: normTel(b.whatsapp) || null, devise: b.devise === '$' ? '$' : 'FC',
+    couleur: couleurOk(b.couleur) ? b.couleur : '#3b4fe4', couleur2: couleurOk(b.couleur2) ? b.couleur2 : '#5667e7',
+    ...champsPaiement(b),
+    // Tant que l'installation n'est pas payée, l'app reste bloquée (écran « en pause »)
+    installation_payee: payee, installation_payee_le: payee ? aujourdhui() : null,
+    abonnement_actif: payee, abonnement_fin: fin }).select(CHAMPS_ADMIN).single();
+  if (error) throw new Erreur(error.code === '23505' ? 'Ce code entreprise existe déjà.' : error.message);
+  const noms = String(b.boutiques || 'Boutique 1').split(',').map(s => s.trim()).filter(Boolean);
+  await sb.from('boutiques').insert(noms.map(nom => ({ nom, entreprise_id: e.id })));
+  const { data: pat, error: errP } = await sb.from('utilisateurs').insert({ entreprise_id: e.id, nom: txt(b.patron_nom), role: 'patron', pin_hash: hashPin(b.patron_pin) }).select('id').single();
+  if (errP) throw new Erreur(errP.message);
+  // Suivi : ouverture de la période (essai de 7 jours, ou payant si l'installation est déjà payée)
+  if (payee) await suivi(sb, 'cs_ouvrir_cycle', { p_entreprise: e.id, p_type: essai ? 'essai' : 'payant', p_debut: e.installation_payee_le, p_fin: e.abonnement_fin });
+  notifierN8n('nouveau_client', e, { modules, boutiques: noms, frais_installation: e.frais_installation, montant_mensuel: e.montant_mensuel,
+    lien_paiement: e.lien_paiement_installation, installation_payee: payee });
+  const { id, ...ent } = e;
+  return { id, uid: pat.id, code, entreprise: { ...avecEssai(ent), patron_nom: txt(b.patron_nom) } };
+}
+
+// Code entreprise trouvé à partir du nom : premier mot utile (sans « boutique », « ets »…) + un chiffre. Ex. : Boutique Kapenda → KAPENDA7
+const MOTS_VIDES = new Set(['BOUTIQUE', 'BOUTIQUES', 'ETS', 'ETABLISSEMENT', 'ETABLISSEMENTS', 'MAGASIN', 'SHOP', 'STORE', 'SARL', 'SARLU', 'SPRL', 'SAS', 'SA',
+  'LA', 'LE', 'LES', 'L', 'DE', 'DU', 'DES', 'D', 'ET', 'CHEZ', 'MAISON', 'ALIMENTATION', 'SUPERMARCHE', 'DEPOT', 'GROUPE', 'THE']);
+function racineCode(nom) {
+  const mots = String(nom || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
+  const m = mots.find(x => !MOTS_VIDES.has(x) && x.length >= 2) || mots.find(x => x.length >= 2) || 'HERMES';
+  return m.slice(0, 7);
+}
+async function codeLibre(sb, nom) {
+  const r = racineCode(nom);
+  for (let i = 0; i < 12; i++) {
+    const code = r + (i < 8 ? 2 + Math.floor(Math.random() * 8) : 10 + Math.floor(Math.random() * 90));
+    const { data } = await sb.from('entreprises').select('id').ilike('code', code).limit(1);
+    if (!data?.length) return code;
+  }
+  throw new Erreur('Impossible de créer le code pour le moment. Réessayez.', 500);
+}
+const dateFrCourte = d => d ? new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }) : '';
 
 const actions = {
   async login(sb, b) {
@@ -494,31 +543,41 @@ const actions = {
   // ---------- Administration My automation ----------
   async admin_creer(sb, b) {
     admin(b);
-    const code = txt(b.code, 40).toUpperCase().replace(/\s+/g, '');
-    if (!code || !txt(b.nom) || !txt(b.patron_nom) || !/^\d{4,6}$/.test(String(b.patron_pin))) throw new Erreur('Code, nom, responsable et PIN (4 à 6 chiffres) obligatoires.');
-    const modules = Array.isArray(b.modules) && b.modules.length ? b.modules : ['stock', 'arrivage'];
-    // Par défaut : installation offerte + essai gratuit de 7 jours, puis abonnement mensuel
-    const essai = b.essai !== false;
-    const payee = essai || b.installation_payee === true;
-    const fin = essai ? ajouterJours(aujourdhui(), ESSAI_JOURS)
-      : /^\d{4}-\d{2}-\d{2}$/.test(b.abonnement_fin || '') ? b.abonnement_fin : (payee ? ajouterJours(aujourdhui(), 30) : null);
-    if (essai) b = { ...b, frais_installation: 0 };
-    const { data: e, error } = await sb.from('entreprises').insert({ code, nom: txt(b.nom), modules, whatsapp_patron: normTel(b.whatsapp) || null, devise: b.devise === '$' ? '$' : 'FC',
-      couleur: couleurOk(b.couleur) ? b.couleur : '#3b4fe4', couleur2: couleurOk(b.couleur2) ? b.couleur2 : '#5667e7',
-      ...champsPaiement(b),
-      // Tant que l'installation n'est pas payée, l'app reste bloquée (écran « en pause »)
-      installation_payee: payee, installation_payee_le: payee ? aujourdhui() : null,
-      abonnement_actif: payee, abonnement_fin: fin }).select(CHAMPS_ADMIN).single();
-    if (error) throw new Erreur(error.code === '23505' ? 'Ce code entreprise existe déjà.' : error.message);
-    const noms = String(b.boutiques || 'Boutique 1').split(',').map(s => s.trim()).filter(Boolean);
-    await sb.from('boutiques').insert(noms.map(nom => ({ nom, entreprise_id: e.id })));
-    await sb.from('utilisateurs').insert({ entreprise_id: e.id, nom: txt(b.patron_nom), role: 'patron', pin_hash: hashPin(b.patron_pin) });
-    // Suivi : ouverture de la période (essai de 7 jours, ou payant si l'installation est déjà payée)
-    if (payee) await suivi(sb, 'cs_ouvrir_cycle', { p_entreprise: e.id, p_type: essai ? 'essai' : 'payant', p_debut: e.installation_payee_le, p_fin: e.abonnement_fin });
-    notifierN8n('nouveau_client', e, { modules, boutiques: noms, frais_installation: e.frais_installation, montant_mensuel: e.montant_mensuel,
-      lien_paiement: e.lien_paiement_installation, installation_payee: payee });
-    const { id, ...ent } = e;
-    return { code, entreprise: { ...avecEssai(ent), patron_nom: txt(b.patron_nom) } };
+    const { id, uid, ...r } = await creerClient(sb, b);
+    return r;
+  },
+  // ---------- Création de compte par le client lui-même (écran « Créer mon compte ») ----------
+  // Essai gratuit de 7 jours, code entreprise trouvé tout seul, client connecté tout de suite.
+  // Un seul compte par numéro WhatsApp. Mike est prévenu (n8n + email s'il est réglé).
+  async compte_creer(sb, b) {
+    if (b.site) return { code: '' }; // piège à robots
+    const nom = txt(b.entreprise, 80), responsable = txt(b.responsable, 80), tel = normTel(b.whatsapp), pin = String(b.pin ?? '').trim();
+    if (!nom || !responsable) throw new Erreur('Écrivez le nom de votre boutique et votre nom.');
+    if (tel.length < 11 || tel.length > 15) throw new Erreur('Numéro WhatsApp incomplet. Exemple : 0812345678.');
+    if (!/^\d{4,6}$/.test(pin)) throw new Erreur('Le code PIN doit avoir 4 à 6 chiffres.');
+    if (b.pin2 !== undefined && String(b.pin2).trim() !== pin) throw new Erreur('Les deux codes PIN ne sont pas les mêmes.');
+    if (b.accord_whatsapp !== true) throw new Erreur('Cochez la case pour recevoir vos rapports et alertes sur WhatsApp.');
+    // Un seul compte (et un seul essai gratuit) par numéro WhatsApp
+    const { data: deja } = await sb.from('entreprises').select('id').eq('whatsapp_patron', tel).limit(1);
+    if (deja?.length) { const err = new Erreur('Ce numéro WhatsApp a déjà un compte Hermes. Connectez-vous avec votre code entreprise.', 409); err.deja = true; throw err; }
+    // Limites anti-abus : 3 comptes par heure depuis le même réseau, 40 par jour en tout
+    const ip = crypto.createHash('sha256').update(String(headers().get('x-forwarded-for') || '').split(',')[0].trim() + ':' + (process.env.SESSION_SECRET || '')).digest('hex').slice(0, 24);
+    const depuis = h => new Date(Date.now() - h * 3600e3).toISOString();
+    const { count: nIp } = await sb.from('inscriptions').select('id', { count: 'exact', head: true }).eq('donnees->>source', 'autonome').eq('donnees->>ip', ip).gte('created_at', depuis(1));
+    const { count: nJour } = await sb.from('inscriptions').select('id', { count: 'exact', head: true }).eq('donnees->>source', 'autonome').gte('created_at', depuis(24));
+    if ((nIp || 0) >= 3 || (nJour || 0) >= 40) throw new Erreur('Trop de comptes créés pour le moment. Réessayez plus tard ou écrivez à My automation au 083 17 10 181.', 429);
+    const code = await codeLibre(sb, nom);
+    const r = await creerClient(sb, { code, nom, patron_nom: responsable, patron_pin: pin, whatsapp: tel, essai: true, modules: ['stock', 'arrivage'], boutiques: 'Boutique 1' });
+    await sb.from('inscriptions').insert({ donnees: { source: 'autonome', ip, entreprise: nom, responsable, whatsapp: tel }, statut: 'validee', entreprise_id: r.id });
+    cookies().set(COOKIE, signSession({ uid: r.uid }), { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 30 * 24 * 3600 });
+    const fin = r.entreprise.abonnement_fin;
+    let whatsapp_envoye = false;
+    if (whatsappActif()) {
+      try { whatsapp_envoye = (await envoyerWhatsApp(tel, `Bonjour ${responsable},\n\nVotre compte Hermes est prêt.\n\nCode entreprise : ${code}\nVotre nom : ${responsable}\nVotre code PIN : celui que vous avez choisi\n\nEssai gratuit jusqu'au ${dateFrCourte(fin)}.\n\nMy automation`,
+        { entreprise_id: r.id, sujet: 'compte_cree', utilisateur_id: r.uid })).ok; } catch {}
+    }
+    await alerteNouveauCompte({ code, nom, responsable, whatsapp: tel, fin }).catch(err => console.warn('alerte nouveau compte :', err?.message || err));
+    return { code, nom, responsable, essai_fin: fin, whatsapp_envoye };
   },
   async admin_lire(sb, b) {
     admin(b);
@@ -825,6 +884,6 @@ export async function POST(req, { params }) {
   } catch (err) {
     const status = err instanceof Erreur ? err.status : 500;
     if (status === 500) console.error(err);
-    return NextResponse.json({ ok: false, erreur: status === 500 ? 'Erreur du serveur, réessayez.' : err.message, ...(err.couleurs ? { couleurs: err.couleurs } : {}) }, { status });
+    return NextResponse.json({ ok: false, erreur: status === 500 ? 'Erreur du serveur, réessayez.' : err.message, ...(err.couleurs ? { couleurs: err.couleurs } : {}), ...(err.deja ? { deja_compte: true } : {}) }, { status });
   }
 }

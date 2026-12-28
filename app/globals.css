@@ -389,3 +389,103 @@ h1,h2,.entete .qui b,.caisse .total,.sc b,.bar h1,.titre-section h2,.graph .haut
 .action-vente{background:var(--citron);color:var(--sur-citron)}
 .action-vente small{color:#0b4d38}
 .action-vente .plus{background:var(--bleu);color:#fff}
+
+/* =========================================================
+   Entrée : « Se connecter » / « Créer mon compte » (validé par Mike le 28/12)
+   ========================================================= */
+.pc-seul{display:none!important}
+.bascule{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--fond);border-radius:999px;padding:4px;margin:12px 0 4px}
+.bascule button{border:0;border-radius:999px;min-height:46px;background:none;font-weight:650;font-size:15px;color:var(--gris)}
+.bascule button.on{background:var(--noir);color:#fff}
+.login .deux{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.login .deux.nom-tel{grid-template-columns:1fr;gap:0}
+.login .coche{display:flex;gap:10px;align-items:flex-start;font-weight:500;font-size:14px;margin:16px 0 0;cursor:pointer}
+.login .coche input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--bleu)}
+.offre{display:flex;gap:10px;align-items:flex-start;background:var(--citron-f);color:var(--citron-t);border-radius:16px;padding:12px 14px;margin-top:14px;font-size:14px;font-weight:500}
+.offre svg{flex:none}.offre b{color:var(--sur-citron);display:block;font-size:15px}
+.login .aide a{font-weight:650}
+.code-geant{font-family:'Outfit','DM Sans',system-ui,sans-serif;font-weight:800;font-size:44px;letter-spacing:.06em;text-align:center;background:var(--fond);border-radius:20px;padding:14px 8px;margin:10px 0 6px;color:var(--noir);overflow-wrap:anywhere}
+.etapes-ok{list-style:none;display:flex;flex-direction:column;gap:10px;margin:14px 0 4px}
+.etapes-ok li{display:flex;gap:10px;align-items:center;font-size:14.5px;font-weight:500}
+.etapes-ok li span{width:26px;height:26px;border-radius:50%;background:var(--citron-f);color:var(--citron-t);display:grid;place-items:center;flex:none}
+.raccourcis-bloc{display:flex;flex-direction:column;gap:14px}
+.bloc{background:var(--surface);border-radius:var(--r-l);padding:18px}
+.bloc h3{font-family:'Outfit','DM Sans',system-ui,sans-serif;font-weight:800;font-size:18px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.bloc h3 button{border:0;background:none;font:600 13.5px var(--police);color:var(--gris)}
+.bloc h3 button:hover{color:var(--bleu)}
+.tableau{width:100%;border-collapse:collapse;font-size:14.5px}
+.tableau th{text-align:left;color:var(--gris);font-weight:600;font-size:13px;padding:8px 10px;border-bottom:1px solid var(--ligne)}
+.tableau td{padding:11px 10px;border-bottom:1px solid var(--ligne);font-variant-numeric:tabular-nums}
+.tableau tr:last-child td{border-bottom:0}
+.tableau .badge{display:inline-block;border-radius:999px;padding:3px 10px;font-weight:650;font-size:12.5px}
+.tableau .badge.bas{background:var(--orange-f);color:var(--orange)}.tableau .badge.zero{background:var(--rouge-f);color:var(--rouge)}
+.gros-vendre kbd{font:600 13px var(--police);background:rgba(0,17,122,.1);border-radius:8px;padding:4px 8px;margin-left:6px}
+
+/* =========================================================
+   Version ordinateur (1024 px et plus) : menu à gauche, contenu large.
+   Le téléphone ne change pas.
+   ========================================================= */
+@media (min-width:1024px){
+  .pc-seul{display:revert!important}
+  .tel-seul{display:none!important}
+  .nav{display:none!important}
+  /* Entrée en deux colonnes */
+  .login.entree{max-width:none;display:grid;grid-template-columns:1.05fr 1fr;align-items:center;min-height:100dvh}
+  .login.entree .haut{align-self:stretch;margin:16px;border-radius:36px;padding:34px 44px;display:flex;flex-direction:column}
+  .login.entree .haut .marque{font-size:22px}
+  .login.entree h1{font-size:52px;line-height:1;max-width:12ch;margin-top:38px;order:1}
+  .login.entree .haut p{font-size:18px;margin-top:14px;max-width:34ch;order:2}
+  .login.entree .haut .points{display:flex!important;gap:18px;margin-top:22px;font-size:14.5px;font-weight:600;order:3}
+  .login.entree .haut .points span{display:flex;align-items:center;gap:7px}
+  .login.entree .haut .points svg{color:var(--citron)}
+  .login.entree .haut .illus-img{order:4;width:78%;max-width:460px;margin:auto auto 0}
+  .login.entree>form,.login.entree>.corps{margin:40px auto;width:100%;max-width:470px;padding:0 20px}
+  .login.entree .card{padding:26px 30px 28px;border-radius:30px}
+  .login.entree .titre-form{display:block!important;font-size:28px}
+  .login.entree .sous-form{display:block!important;color:var(--gris);margin-top:4px}
+  /* Application */
+  .app{max-width:none;margin:0 0 0 274px;padding:0 0 32px}
+  .app .bar{max-width:900px;margin:0 auto}
+  .app .page{max-width:900px;margin:0 auto;padding:18px 28px 28px}
+  .barre-panier{left:calc(50% + 137px)!important;bottom:24px!important}
+  .menu-l{position:fixed;z-index:40;left:14px;top:14px;bottom:14px;width:246px;background:var(--surface);border-radius:30px;padding:20px 14px 14px;display:flex;flex-direction:column;overflow-y:auto}
+  .menu-l .marque{display:flex;align-items:center;gap:10px;font-family:'Outfit','DM Sans',system-ui,sans-serif;font-weight:800;font-size:21px;padding:0 8px 16px}
+  .menu-l .marque img{width:40px;height:40px;object-fit:contain}
+  .menu-l nav{display:flex;flex-direction:column;gap:2px}
+  .menu-l nav button{display:flex;align-items:center;gap:12px;padding:10px 12px;border:0;border-radius:16px;background:none;font-weight:600;font-size:15px;color:var(--encre);text-align:left}
+  .menu-l nav button:hover{background:var(--fond)}
+  .menu-l nav button.on{background:var(--clair);color:var(--bleu)}
+  .menu-l .sep{height:1px;background:var(--ligne);margin:8px}
+  .vendre-menu{display:flex;align-items:center;gap:12px;border:0;border-radius:999px;background:var(--citron);color:var(--sur-citron);font-family:'Outfit','DM Sans',system-ui,sans-serif;font-weight:800;font-size:18px;padding:7px 16px 7px 7px;margin:0 0 12px;box-shadow:0 14px 28px -16px rgba(11,107,76,.8);transition:transform .12s var(--ease)}
+  .vendre-menu:active{transform:scale(.97)}
+  .vendre-menu .rp{width:46px;height:46px;border-radius:50%;background:var(--noir);display:grid;place-items:center;flex:none}
+  .menu-l .bas{margin-top:auto;padding-top:12px;display:flex;flex-direction:column;gap:10px}
+  .menu-l .installer{display:flex;align-items:center;gap:10px;border:0;text-align:left;background:var(--fond);color:var(--gris);border-radius:18px;padding:10px 12px;font-size:13px;font-weight:600}
+  .menu-l .installer b{color:var(--encre)}
+  .qui-menu{display:flex;align-items:center;gap:10px;padding:10px;border-radius:18px;background:var(--fond)}
+  .qui-menu .av{width:40px;height:40px;border-radius:50%;background:var(--bleu);color:#fff;display:grid;place-items:center;font-weight:700;flex:none;overflow:hidden}
+  .qui-menu .av img{width:100%;height:100%;object-fit:cover}
+  .qui-menu .t{flex:1;min-width:0}.qui-menu .t b{display:block;font-size:14.5px;color:var(--encre)}
+  .login.entree .deux.nom-tel{grid-template-columns:1fr 1fr;gap:10px}
+  .qui-menu small{display:block;color:var(--gris);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .qui-menu button{border:0;background:none;color:var(--rouge);display:grid;place-items:center;width:36px;height:36px;border-radius:50%}
+  /* Accueil en grille */
+  .sur-accueil .accueil{max-width:1240px;margin:0 auto;padding:22px 28px 0;display:grid;grid-template-columns:1.25fr 1fr;gap:18px;align-items:start}
+  .accueil>.bande,.accueil>.page{display:contents}
+  .accueil .entete{grid-column:1/-1;order:0;margin:0}
+  .accueil .entete .qui small{font-size:15px}.accueil .entete .qui b{font-size:30px}
+  .accueil .entete .avatar-btn,.accueil .entete .rond{display:none}
+  .accueil .entete .gros-vendre{display:flex!important;width:auto;min-height:84px;padding:10px 30px 10px 10px;font-size:26px;gap:16px;box-shadow:0 18px 34px -18px rgba(11,107,76,.85)}
+  .accueil .entete .gros-vendre .rond-p{width:64px;height:64px}
+  .accueil .page>.gros-vendre,.accueil .actions-rondes{display:none}
+  .accueil .page>*{grid-column:1/-1;order:1}
+  .accueil .caisse,.accueil .bande>.squelette{grid-column:1;order:2}
+  .accueil .caisse .total{font-size:52px}
+  .accueil .sous-chiffres{grid-template-columns:repeat(4,1fr)}
+  .accueil .page>.graph{grid-column:2;order:3}
+  .accueil .page>.surveiller{grid-column:1;order:4}
+  .accueil .page>.raccourcis-bloc{grid-column:2;order:5;background:var(--surface);border-radius:var(--r-l);padding:18px 4px 4px;gap:6px}
+  .accueil .raccourcis-bloc .titre-section{margin:0 18px}
+  .accueil .page>.perf{grid-column:1;order:6}
+  .accueil .page>.action-vente{grid-column:2;order:7}
+}
