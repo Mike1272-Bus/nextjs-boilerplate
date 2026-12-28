@@ -298,7 +298,7 @@ function Mouvement({ me, notif, retour, type, sup, ouvrirControle }) {
       <h2>{vente ? 'Panier du client' : 'Articles reçus'}</h2>
       <div className="list">{lignes.map(({ a, n }) => (
         <div key={a.id} className="item"><div className="t"><b>{a.nom}</b><small>{vente ? `${n} × ${money(a.prix_vente, d)} = ${money(n * a.prix_vente, d)}` : `stock actuel ${stockDe(a)}`}</small></div>
-          <div className="stepper" style={{ margin: 0, maxWidth: 150 }}><button onClick={() => fixer(a, n - 1)} aria-label="Moins">−</button>
+          <div className="stepper petit"><button onClick={() => fixer(a, n - 1)} aria-label="Moins">−</button>
             <input value={n} inputMode="numeric" aria-label="Quantité" onChange={e => fixer(a, parseInt(e.target.value) || 0)} /><button onClick={() => ajouter(a)} aria-label="Plus">+</button></div></div>))}</div>
       {vente && <div className="total-vente"><span>Total à encaisser</span><b>{money(total, d)}</b></div>}
       {trop.map(l => <p key={l.a.id} className="erreur" style={{ marginTop: 0, marginBottom: 8 }}><Icone n="non" t={18} />Il n'y a que {stockDe(l.a)} {l.a.nom} en stock.</p>)}

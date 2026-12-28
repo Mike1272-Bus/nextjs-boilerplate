@@ -225,6 +225,10 @@ input::placeholder,textarea::placeholder{color:#8f94a0}
 .stepper button{width:60px;height:60px;border-radius:50%;border:0;background:var(--fond);color:var(--encre);font-size:28px;font-weight:700;transition:transform .1s}
 .stepper button:active{transform:scale(.92)}
 .stepper input{text-align:center;font-size:30px;font-weight:700;height:60px;flex:1;font-variant-numeric:tabular-nums;border-radius:999px}
+/* Panier : petit compteur, le chiffre reste visible (avant, la case était trop étroite et le chiffre disparaissait) */
+.stepper.petit{margin:0;gap:6px;flex:none}
+.stepper.petit button{width:40px;height:40px;font-size:22px}
+.stepper.petit input{flex:none;width:58px;min-width:58px;height:40px;min-height:40px;padding:0 4px;font-size:18px}
 .total-vente{display:flex;justify-content:space-between;align-items:center;background:var(--noir);color:#fff;border-radius:var(--r-m);padding:16px 18px;margin-bottom:12px}
 .total-vente span{font-weight:500;color:var(--noir-doux)}.total-vente b{font-size:28px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 
