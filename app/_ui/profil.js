@@ -5,7 +5,7 @@ import { Feuille } from './anim';
 import { Icone } from './icones';
 
 // Réduit la photo à 256 px (carré recadré pour un visage, carré complet pour un logo) : ~15-30 Ko
-async function compresser(file, mode) {
+export async function compresser(file, mode) {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });

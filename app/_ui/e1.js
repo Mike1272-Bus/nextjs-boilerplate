@@ -401,4 +401,4 @@ function Stock({ me, notif, retour, ouvrir }) {
   </>);
 }
 
-export { Login, Accueil, Mouvement, Stock, Raccourci, raccourcis };
+export { Login, Accueil, Mouvement, Stock, Raccourci, raccourcis, VueDepots, JournalRenouvellement };

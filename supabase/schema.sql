@@ -878,3 +878,6 @@ revoke all on paiements_fondeka, fondeka_evenements from anon, authenticated;
 grant select, insert, update, delete on paiements_fondeka, fondeka_evenements to service_role;
 
 notify pgrst, 'reload schema';
+
+-- 2026-12-29 : photo facultative d'un article
+alter table articles add column if not exists photo text;

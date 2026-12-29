@@ -219,13 +219,15 @@ const actions = {
     const row = { nom: txt(b.nom, 120), categorie: txt(b.categorie, 60) || null, unite: txt(b.unite, 30) || 'pièce',
       prix_vente: num(b.prix_vente) ?? 0, prix_achat: num(b.prix_achat), seuil_alerte: Math.max(0, Math.round(num(b.seuil_alerte) ?? 5)) };
     if (!row.nom) throw new Erreur('Donnez un nom à l\'article.');
+    // Photo facultative : envoyée seulement si elle change (null = retirer)
+    if (b.photo !== undefined) row.photo = b.photo ? imageValide(b.photo) : null;
     if (b.id) {
       const { error } = await sb.from('articles').update(row).eq('id', b.id).eq('entreprise_id', e.id);
-      if (error) throw new Erreur(error.message);
+      if (error) throw ('photo' in row ? colonneManquante(error) : new Erreur(error.message));
       return { id: b.id };
     }
     const { data, error } = await sb.from('articles').insert({ ...row, entreprise_id: e.id }).select('id').single();
-    if (error) throw new Erreur(error.message);
+    if (error) throw ('photo' in row ? colonneManquante(error) : new Erreur(error.message));
     return { id: data.id };
   },
   async article_delete(sb, b) {
