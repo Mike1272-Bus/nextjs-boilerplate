@@ -86,7 +86,7 @@ export function Stock({ me, notif, retour, ouvrir }) {
   const [articles, load] = useArticles(notif);
   const bureau = useBureau();
   const p = me.user.role === 'patron', d = me.entreprise.devise;
-  const [bq, setBq] = useState(p && me.boutiques.length > 1 ? 'tous' : boutiqueDefaut(me));
+  const [bq, setBq] = useState(boutiqueDefaut(me));
   const [q, setQ] = useState(''); const [filtre, setFiltre] = useState('tous'); const [f, setF] = useState(null);
   const liste = articles || [];
   const cats = useMemo(() => [...new Set(liste.map(a => a.categorie).filter(Boolean))].sort(), [articles]);
