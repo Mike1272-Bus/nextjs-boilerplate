@@ -101,7 +101,7 @@ export function Stock({ me, notif, retour, ouvrir }) {
     <Bar titre="Articles et stock" retour={retour} droite={p ? <button onClick={nouveau} aria-label="Nouvel article"><Icone n="plus" t={20} /></button> : null} />
     <div className="page stock-p">
       <div className="barre-outils">
-        <Cherche value={q} onChange={setQ} placeholder="Chercher un article" />
+        {bq !== 'tous' && <Cherche value={q} onChange={setQ} placeholder="Chercher un article" />}
         <ChoixBoutique me={me} value={bq} onChange={setBq} tous />
         {bureau && <span className="outils-d">{bq !== 'tous' && <button className="btn sec petit" onClick={() => ouvrir('reception')}><Icone n="reception" t={18} />Réception</button>}{p && <button className="btn petit" onClick={nouveau}><Icone n="plus" t={18} epais={2.4} />Nouvel article</button>}</span>}
       </div>

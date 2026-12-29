@@ -762,3 +762,7 @@ kbd{font:700 12.5px 'DM Sans';background:#fff;border-radius:7px;padding:3px 9px;
 .bref>div{background:#f6f9fe;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:4px}
 .bref .ic3{width:34px;height:34px;margin-bottom:6px}.bref b{font:800 18px 'Outfit','DM Sans',sans-serif}.bref small{color:var(--gris);font-size:12.5px}
 @media (min-width:1024px){.bref{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.accueil .entete .qui small,.accueil .entete .qui b{color:#fff;text-shadow:0 1px 6px rgba(20,60,140,.2)}
+.accueil .entete .rond{background:rgba(255,255,255,.28);color:#fff}
+.surveiller{background:#fff;border-radius:var(--r-l);padding:16px;box-shadow:var(--ombre)}
+@media (max-width:1023px){.outils-d{margin-left:0}.outils-d .btn{flex:1;justify-content:center}.cr-p .outils-d{display:grid;grid-template-columns:1fr 1fr;width:100%}}

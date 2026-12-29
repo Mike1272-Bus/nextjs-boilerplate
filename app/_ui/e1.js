@@ -216,7 +216,7 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger }
       </section>}
       {md.includes('arrivage') && <button className="action-vente" onClick={() => ouvrir('arrivage')}>
         <span className="tx"><span className="plus"><Icone n="arrivage" t={20} /></span><b>Nouvel arrivage</b><small>Prévenir vos clients sur WhatsApp</small></span>
-        <img className="ill-3d" src="/i3d/arrivage-grand.webp" alt="" width="128" height="128" />
+        <span className="ill-3d"><Icone3D n="arrivage" t={70} /></span>
       </button>}
       {md.includes('stock') && <StockASurveiller me={me} ouvrir={ouvrir} />}
       <div className="raccourcis-bloc"><div className="titre-section"><h2>Raccourcis</h2></div>
@@ -230,18 +230,19 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger }
 function StockASurveiller({ me, ouvrir }) {
   const bureau = useBureau();
   const [articles, setArticles] = useState(null);
-  useEffect(() => { if (bureau) api('articles').then(j => setArticles(j.articles)).catch(() => setArticles([])); }, [bureau]);
-  if (!bureau) return null;
+  useEffect(() => { api('articles').then(j => setArticles(j.articles)).catch(() => setArticles([])); }, []);
   const d = me.entreprise.devise, ids = me.user.role === 'vendeur' && me.user.boutique_id ? [me.user.boutique_id] : me.boutiques.map(b => b.id);
-  const qte = a => ids.reduce((t, id) => t + (a.stock?.[id] ?? 0), 0);
-  const liste = (articles || []).map(a => ({ a, q: qte(a) })).filter(x => x.q <= x.a.seuil_alerte).sort((x, y) => x.q - y.q).slice(0, 6);
+  const nomB = id => me.boutiques.find(b => b.id === id)?.nom || '';
+  const liste = (articles || []).flatMap(a => ids.map(id => ({ a, id, q: a.stock?.[id] ?? 0 }))).filter(x => x.q <= x.a.seuil_alerte).sort((x, y) => x.q - y.q).slice(0, bureau ? 6 : 4);
+  const ph = a => a.photo ? <span className="ph-art" style={{ width: 40, height: 40 }}><img src={a.photo} alt="" /></span> : <span className="ph-art ini" style={{ width: 40, height: 40, fontSize: 16 }}>{String(a.nom).trim()[0]?.toUpperCase()}</span>;
+  const badge = q => <span className={'badge ' + (q <= 0 ? 'zero' : 'bas')}>{q <= 0 ? 'Rupture' : 'À commander'}</span>;
   return (
     <section className="bloc surveiller" aria-label="Stock à surveiller">
       <h3>Stock à surveiller <button onClick={() => ouvrir('stock')}>Voir tout le stock</button></h3>
       {articles === null ? <div className="squelette" style={{ height: 160 }} aria-busy="true" /> : !liste.length ? <p className="muted" style={{ padding: '6px 2px 4px' }}>Rien à commander : tous vos articles sont au-dessus du seuil d'alerte.</p> :
-        <table className="tableau"><thead><tr><th>Article</th><th>Catégorie</th><th>Prix</th><th>En stock</th><th></th></tr></thead>
-          <tbody>{liste.map(({ a, q }) => <tr key={a.id}><td><b>{a.nom}</b></td><td>{a.categorie || '—'}</td><td>{money(a.prix_vente, d)}</td><td>{q}</td>
-            <td><span className={'badge ' + (q <= 0 ? 'zero' : 'bas')}>{q <= 0 ? 'Rupture' : 'À commander'}</span></td></tr>)}</tbody></table>}
+        bureau ? <table className="tableau"><thead><tr><th>Article</th><th>Boutique</th><th>Prix</th><th>En stock</th><th></th></tr></thead>
+          <tbody>{liste.map(({ a, id, q }) => <tr key={a.id + id}><td><span className="art">{ph(a)}<b>{a.nom}</b></span></td><td>{nomB(id)}</td><td>{money(a.prix_vente, d)}</td><td><b className={q <= 0 ? 'q-lue zero' : 'q-lue bas'}>{q}</b></td><td>{badge(q)}</td></tr>)}</tbody></table>
+        : <div>{liste.map(({ a, id, q }) => <div key={a.id + id} className="rk">{ph(a)}<div className="t"><b>{a.nom}</b><small>{q} en stock{ids.length > 1 ? ' · ' + nomB(id) : ''}</small></div>{badge(q)}</div>)}</div>}
     </section>
   );
 }
