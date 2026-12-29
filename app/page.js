@@ -15,6 +15,7 @@ import { useBureau } from './_ui/bureau';
 export default function App() {
   const [me, setMe] = useState(null);
   const [etat, setEtat] = useState('chargement');
+  const [aPayer, setAPayer] = useState(null); // abonnement terminé : facture à payer pour rentrer
   const [vue, setVue] = useState('accueil');
   const [toast, setToast] = useState(null);
   const [plus, setPlus] = useState(false);
@@ -49,15 +50,18 @@ export default function App() {
   const charger = useCallback(async () => {
     appliquerCouleurs(null);
     try { const j = await api('me'); appliquerCouleurs(j.entreprise); setMe(j); setEtat('ok'); }
-    catch (e) { if (e.couleurs) appliquerCouleurs(e.couleurs); setEtat(e.status === 503 ? 'nodb' : e.status === 402 ? 'suspendu' : 'login'); }
+    catch (e) { if (e.couleurs) appliquerCouleurs(e.couleurs); setAPayer(e.status === 402 && e.facture ? { id: e.facture, montant: e.montant } : null); setEtat(e.status === 503 ? 'nodb' : e.status === 402 ? 'suspendu' : 'login'); }
   }, []);
   useEffect(() => { charger(); }, [charger]);
 
   if (etat === 'chargement') return <div className="app"><div className="page" style={{ paddingTop: 70 }} aria-busy="true"><div className="squelette" style={{ height: 210 }} /><div className="kpis"><div className="squelette" style={{ height: 76 }} /><div className="squelette" style={{ height: 76 }} /></div><div className="squelette" style={{ height: 76 }} /></div></div>;
   if (etat === 'nodb') return <div className="login"><div className="haut"><div className="marque"><div className="logo img"><img src="/logo-hermes.png" alt="" /></div>Hermes</div><h1>Presque prêt</h1><p>L'application est installée, mais la base de données n'est pas encore connectée. My automation s'en occupe.</p></div></div>;
-  if (etat === 'suspendu') return <div className="login"><div className="haut"><div className="marque"><div className="logo img"><img src="/logo-hermes.png" alt="" /></div>Hermes</div><h1>Abonnement en pause</h1><p>Vos données sont conservées. Contactez My automation pour réactiver votre accès.</p></div>
+  if (etat === 'suspendu') return <div className="login"><div className="haut"><div className="marque"><div className="logo img"><img src="/logo-hermes.png" alt="" /></div>Hermes</div>
+    {aPayer ? <><h1>Abonnement terminé</h1><p>Payez votre abonnement par Mobile Money pour retrouver votre application. Vos données sont conservées.</p></>
+      : <><h1>Abonnement en pause</h1><p>Vos données sont conservées. Contactez My automation pour réactiver votre accès.</p></>}</div>
     <div className="corps"><div className="card" style={{ paddingTop: 18 }}><div className="empty" style={{ padding: 6 }}><Pause /></div>
-    <a className="btn" href="https://wa.me/243831710181">Contacter My automation</a><div style={{ height: 10 }} />
+    {aPayer && <><a className="btn" href={`/payer/${aPayer.id}`}>Payer mon abonnement{aPayer.montant ? ` (${aPayer.montant} $)` : ''}</a><div style={{ height: 10 }} /></>}
+    <a className={aPayer ? 'btn sec' : 'btn'} href="https://wa.me/243831710181">Contacter My automation</a><div style={{ height: 10 }} />
     <button className="btn sec" onClick={async () => { await api('logout').catch(() => {}); setEtat('login'); }}>Changer de compte</button></div></div></div>;
   if (etat === 'login') return <Login onOk={charger} />;
 
