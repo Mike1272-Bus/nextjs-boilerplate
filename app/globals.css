@@ -653,3 +653,37 @@ kbd{font:700 12.5px 'DM Sans';background:#fff;border-radius:7px;padding:3px 9px;
   .carte-mini b{font-size:24px}
 }
 @media (min-width:1024px){.vendre-menu{white-space:nowrap;font-size:15.5px}}
+/* Vente et réception (refonte) */
+.caisse-p{display:block}
+.caisse-g{display:flex;flex-direction:column;gap:12px;min-width:0}
+.grille-art{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.carte-art{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;background:#fff;border:0;border-radius:18px;padding:10px;box-shadow:var(--ombre);text-align:left;font:inherit;color:var(--encre);min-width:0;transition:box-shadow .15s,transform .1s}
+.carte-art:hover{box-shadow:0 0 0 2px rgba(94,232,184,.7),var(--ombre)}
+.carte-art:active{transform:scale(.98)}
+.carte-art.choisi{box-shadow:0 0 0 2px var(--menthe),var(--ombre)}
+.carte-art.vide{opacity:.6}
+.carte-art .im{width:100%;height:84px;border-radius:12px;overflow:hidden;display:grid;place-items:center;background:#fff}
+.carte-art .im img{width:100%;height:100%;object-fit:contain}
+.carte-art .ini{width:60px;height:60px;border-radius:14px;background:var(--clair);color:var(--bleu-t);display:grid;place-items:center;font:800 26px 'Outfit','DM Sans',sans-serif}
+.carte-art b{font-size:14px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.carte-art .px{font-weight:800;color:var(--bleu-t);font-size:13.5px}
+.carte-art .px small{font-weight:600;color:var(--gris)}.carte-art .px small.bas,.carte-art .px.bas{color:#c46a08}.carte-art .px small.zero,.carte-art .px.zero{color:#d42a30}
+.carte-art .nb{position:absolute;top:8px;right:8px;background:var(--menthe);color:var(--sur-menthe);border-radius:999px;font-weight:800;font-size:12.5px;padding:3px 9px;z-index:1}
+.barre-caisse{position:fixed;z-index:35;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));background:#0d1650;color:#fff;border-radius:20px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:10px;box-shadow:0 16px 30px -14px rgba(13,22,80,.7)}
+.barre-caisse small{display:block;font-size:12px;opacity:.75}.barre-caisse b{font:800 18px 'Outfit','DM Sans',sans-serif}
+.barre-caisse button{margin-left:auto;background:var(--menthe);color:var(--sur-menthe);border:0;border-radius:14px;padding:12px 16px;font-weight:800;font-size:14px}
+.lignes-panier{display:flex;flex-direction:column}
+.ligne-p{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--ligne)}.ligne-p:first-child{border-top:0}
+.ligne-p .t{flex:1;min-width:0}.ligne-p b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ligne-p small{color:var(--gris);font-size:12.5px}
+.ligne-p .stp input{width:34px}
+.pied-panier{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.pied-panier .erreur{margin:0}
+.hausse-stock{display:flex;justify-content:space-between;background:#e3f8ef;color:#0b7a55;border-radius:14px;padding:12px 14px;font-weight:700}
+.pied-panier .btn{display:flex;align-items:center;justify-content:center;gap:8px}
+@media (min-width:1024px){
+  .caisse-p{display:grid!important;grid-template-columns:minmax(0,1fr) 380px;gap:18px;align-items:start}
+  .grille-art{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+  .carte-art{padding:12px}.carte-art .im{height:96px}
+  .panneau-caisse{position:sticky;top:16px;display:flex;flex-direction:column;min-height:calc(100dvh - 120px)}
+  .panneau-caisse .pied-panier{margin-top:auto}
+}

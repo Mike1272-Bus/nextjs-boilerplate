@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { api, money, RAYONS, appliquerCouleurs, Bar, useArticles, ChoixBoutique, boutiqueDefaut } from './_ui/base';
-import { Login, Accueil, Mouvement, Raccourci, raccourcis } from './_ui/e1';
+import { Login, Accueil, Raccourci, raccourcis } from './_ui/e1';
+import { Mouvement } from './_ui/mouvement';
 import { Stock } from './_ui/stock';
 import { Icone } from './_ui/icones';
 import { Pause } from './_ui/illus';

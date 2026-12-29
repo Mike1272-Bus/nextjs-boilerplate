@@ -68,7 +68,8 @@ export function FicheArticle({ me, f, setF, articles, bq, notif, recharger }) {
 }
 
 // Case quantité dans la ligne : − / nombre / +, puis « Enregistrer » quand le nombre a changé
-function Quantite({ a, bq, peut, notif, recharger, etat }) {
+function Quantite({ a, bq, peut, notif, recharger, etat: e0 }) {
+  const etat = e0 === 'ok' ? '' : e0;
   const s = a.stock?.[bq] ?? 0; const [v, setV] = useState(null); const [busy, setBusy] = useState(false);
   const q = v ?? s, change = v !== null && v !== s;
   const enreg = async () => { setBusy(true); try { await api('inventaire', { boutique_id: bq, article_id: a.id, quantite: q }); notif('Quantité enregistrée'); setV(null); recharger(); } catch (e) { notif(e.message, 1); } finally { setBusy(false); } };
