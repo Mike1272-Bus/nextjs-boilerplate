@@ -687,3 +687,44 @@ kbd{font:700 12.5px 'DM Sans';background:#fff;border-radius:7px;padding:3px 9px;
   .panneau-caisse{position:sticky;top:16px;display:flex;flex-direction:column;min-height:calc(100dvh - 120px)}
   .panneau-caisse .pied-panier{margin-top:auto}
 }
+/* Historique et compte rendu (refonte) */
+.deux-col,.trois-col{display:grid;gap:14px}.col-g,.col-d{display:flex;flex-direction:column;gap:14px;min-width:0}
+.op{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.op::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.op.v{background:var(--clair);color:var(--bleu-t)}.op.r{background:#e3f8ef;color:#0b7a55}.op.c{background:#fff1e0;color:#c46a08}.op.a{background:#fde8e8;color:#d42a30}
+.barre{text-decoration:line-through;opacity:.55}
+.q-h{font-weight:800;font-family:'Outfit','DM Sans',sans-serif}.q-h.moins{color:#d42a30}.q-h.plus{color:#0b7a55}
+.sous{display:block;color:var(--gris);font-size:12px}
+.ligne-h{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--ligne)}.ligne-h:first-child{border-top:0}
+.ligne-h .t{flex:1;min-width:0}.ligne-h .t b{display:block;font-size:14px}.ligne-h .t small{color:var(--gris);font-size:12px}
+.ligne-h .q-h{text-align:right;display:flex;flex-direction:column;align-items:flex-end;font-size:15px}.ligne-h .q-h small{font:500 12px 'DM Sans';color:var(--gris)}.ligne-h .lien{padding:0;font-size:12.5px}
+.it{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--ligne)}.it:first-of-type{border-top:0;margin-top:6px}
+.it .t b{display:block;font-size:14px}.it .t small{color:var(--gris);font-size:12.5px}
+.barres-h{display:flex;align-items:flex-end;gap:8px;margin-top:10px}
+.col-h{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:100%;min-width:0}
+.col-h i{display:block;width:100%;max-width:46px;border-radius:9px;background:#cfe3fb}
+.col-h.fort i{background:linear-gradient(180deg,#46aef5,#1f62d8)}
+.col-h b{font:800 12.5px 'Outfit','DM Sans',sans-serif;color:var(--hermes2);white-space:nowrap}
+.col-h small{font-size:11px;color:var(--gris);white-space:nowrap}.col-h.fort small{font-weight:700;color:var(--encre)}
+.jauges{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.jg-t{display:flex;justify-content:space-between;gap:10px;font-weight:700;font-size:13.5px}
+.jg .jauge-d{margin:5px 0 8px}
+.kpis-cr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpi-cr{background:#fff;border-radius:20px;padding:14px;box-shadow:var(--ombre);display:flex;flex-direction:column;gap:4px;min-width:0}
+.kpi-cr .l{display:flex;align-items:center;gap:8px;color:var(--gris);font-weight:600;font-size:12.5px}.kpi-cr .ic3{width:30px;height:30px}
+.kpi-cr b{font:800 21px 'Outfit','DM Sans',sans-serif;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kpi-cr b.orange{color:#b45f06}
+.kpi-cr small{font-size:12px;color:var(--gris)}.kpi-cr small em{font-style:normal;font-weight:700;color:#0b8a5e}
+.kpi-cr.fonce{background:linear-gradient(135deg,#1f62d8,#3b93f4);color:#fff}.kpi-cr.fonce .l,.kpi-cr.fonce small{color:rgba(255,255,255,.88)}.kpi-cr.fonce .ic3{background:rgba(255,255,255,.2);color:#fff}.kpi-cr.fonce small em{color:#7ff0c8}
+.rk{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--ligne)}.rk:first-of-type{border-top:0;margin-top:6px}
+.rk .t{flex:1;min-width:0}.rk .t b{display:block;font-size:14px}.rk .t small{color:var(--gris);font-size:12px}
+.rk .n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:800 13px 'Outfit',sans-serif;background:#f2f5fa;flex:none}.rk .n.or{background:#fff1c7;color:#9a6a00}
+.cr-p .tabs button,.histo-p .tabs button{flex:0 0 auto}
+.chips.filtres.droite{margin-left:auto}
+@media (min-width:1024px){
+  .deux-col{grid-template-columns:minmax(0,1fr) 340px;align-items:start}
+  .trois-col{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .kpis-cr{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+  .kpi-cr{padding:18px 20px}.kpi-cr b{font-size:28px}
+  .cr-p .barre-outils{flex-wrap:wrap}
+}
+@media print{.menu-l,.nav,.noprint{display:none!important}.app{margin:0!important}}

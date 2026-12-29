@@ -7,7 +7,7 @@ import { Stock } from './_ui/stock';
 import { Icone } from './_ui/icones';
 import { Pause } from './_ui/illus';
 import { Feuille, m } from './_ui/anim';
-import { Articles, Rapport, Historique } from './_ui/e2';
+import { Rapport, Historique } from './_ui/suivi';
 import { Clients, Arrivage, Parametres } from './_ui/e3';
 import { Animations, Ecran, Notification } from './_ui/anim';
 import { useSupervision, ControleSupervision } from './_ui/supervision';
