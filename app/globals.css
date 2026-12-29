@@ -930,3 +930,56 @@ kbd{font:700 12.5px 'DM Sans';background:#fff;border-radius:7px;padding:3px 9px;
   .a-faire .a-fl{cursor:pointer}
 }
 @media print{.a-menu,.a-nav{display:none}.a-main{margin:0}}
+/* Accueil ordinateur : deux colonnes qui s'empilent chacune, sans blanc entre les cartes */
+@media (min-width:1024px){
+  .sur-accueil .accueil.pc{display:flex;flex-direction:column;gap:18px}
+  .accueil.pc .entete{display:flex;align-items:center;gap:16px}
+  .accueil.pc .entete .qui{flex:1;min-width:0}
+  .accueil.pc .colonnes{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
+  .accueil.pc .col{display:flex;flex-direction:column;gap:18px;min-width:0}
+  .accueil.pc .col>*{margin:0}
+  .accueil.pc .bandeau-essai{margin:0}
+  .accueil.pc .stock-bref{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .accueil.pc .stock-bref .carte-mini b{white-space:nowrap}
+  .accueil.pc .raccourcis-bloc{background:var(--surface);border-radius:var(--r-l);padding:18px 4px 4px;box-shadow:var(--ombre)}
+  .accueil.pc .raccourcis-bloc .titre-section{margin:0 18px}
+}
+@media (min-width:1024px){
+  .accueil.pc .col>*{order:0!important}
+  .accueil.pc .stock-bref{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .accueil.pc .stock-bref .carte-mini{padding:14px 12px;gap:9px}
+  .accueil.pc .stock-bref .carte-mini b{font-size:19px}
+  .accueil.pc .surveiller .tableau td{white-space:nowrap}
+  .accueil.pc .surveiller .tableau td:first-child{white-space:normal}
+  .accueil.pc .entete .gros-vendre{margin-left:auto}
+}
+@media (min-width:1024px){
+  .accueil.pc>*{width:100%;max-width:none;align-self:stretch}
+  .accueil.pc .stock-bref{grid-template-columns:.9fr 1.45fr 1.05fr 1fr}
+  .accueil.pc .stock-bref .carte-mini small{white-space:nowrap}
+}
+@media (min-width:1024px){
+  .accueil.pc .colonnes{align-items:stretch}
+  .accueil.pc .col>:last-child{flex:1}
+}
+@media (min-width:1024px){
+  .accueil.pc .surveiller{display:flex;flex-direction:column}
+  .accueil.pc .sv-pied{margin-top:auto;padding-top:16px;border-top:1px solid var(--ligne)}
+  .sv-sur{font-size:12.5px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--gris);margin-bottom:6px}
+}
+.sv-pied{margin-top:14px}
+/* Admin : pas de blanc entre les cartes, les colonnes finissent ensemble */
+.a-col>:last-child{flex:1}
+.a-carte.af{display:flex;flex-direction:column}
+.a-semaine{margin-top:auto;padding-top:14px;border-top:1px solid var(--ligne)}
+.a-semaine .a-sur{margin:0 0 8px}
+.a-trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.a-trio>div{background:#f2f6fb;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column}
+.a-trio b{font:800 20px 'Outfit','DM Sans',sans-serif}.a-trio small{font-size:12.5px;color:var(--gris)}
+@media (min-width:1024px){
+  .g-clients{align-items:stretch}
+  .a-panneau{align-self:stretch;position:static}
+  .a-col>.a-carte:last-child{display:flex;flex-direction:column}
+  .a-col>.a-carte:last-child>.barres-h{flex:1;min-height:150px;height:auto!important}
+}
+@media (min-width:1024px){.a-panneau .barres-h{flex:1;min-height:130px;height:auto!important}}

@@ -192,6 +192,7 @@ export default function Admin({ debut }) {
   const [ongletE, setOngletE] = useState('en_cours');
   const [graph, setGraph] = useState('mensuel');
   const [ouvertInscr, setOuvertInscr] = useState(null);
+  const [nbC, setNbC] = useState(12); const [nbE, setNbE] = useState(8);
   const setVue = x => { setVueBrut(x); if (typeof window !== 'undefined') window.scrollTo(0, 0); };
 
   const chargerVue = async (k = cle, silence) => {
@@ -254,7 +255,8 @@ export default function Admin({ debut }) {
   const semIso = iso => { const x = new Date(iso + 'T12:00:00Z'); const j = (x.getUTCDay() + 6) % 7; x.setUTCDate(x.getUTCDate() - j + 3); const a = new Date(Date.UTC(x.getUTCFullYear(), 0, 4)); return 1 + Math.round(((x - a) / 864e5 - 3 + ((a.getUTCDay() + 6) % 7)) / 7); };
   const decale = n => { const x = new Date(auj + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
   const etiqSem = semaines.map(s => 'S' + semIso(decale(-s * 7)));
-  const premier = sel ? clients.find(c => c.code === sel) : null;
+  const premier = (sel && clients.find(c => c.code === sel)) || (bureau && vue === 'clients' ? visibles[0] : null) || null;
+  useEffect(() => { if (bureau && vue === 'clients' && !sel && visibles[0]) chargerV7(visibles[0].code); }, [bureau, vue, d]);
   const telFr = t => { const n = String(t || '').replace(/\D/g, ''), l = n.startsWith('243') ? '0' + n.slice(3) : n; return l.replace(/^(\d{4})(\d{3})(\d{3})$/, '$1 $2 $3'); };
   const ini = s => String(s || '?').trim()[0]?.toUpperCase() || '?';
 
@@ -290,7 +292,7 @@ export default function Admin({ debut }) {
   };
   const TableClients = ({ liste, wa: avecWa, max }) => !liste.length ? <p className="a-vide">Aucun client ici pour le moment.</p> : bureau ?
     <table className="a-table"><thead><tr><th>Code</th><th>Entreprise</th>{avecWa && <th>WhatsApp</th>}<th>Statut</th><th>Fin</th><th className="n">Articles</th><th className="n">Ventes</th><th /></tr></thead>
-      <tbody>{liste.slice(0, max || 999).map(c => <tr key={c.code} className={sel === c.code ? 'sel' : ''} onClick={() => avecWa ? choisir(c) : ouvrirFiche(c.code)}>
+      <tbody>{liste.slice(0, max || 999).map(c => <tr key={c.code} className={avecWa && premier?.code === c.code ? 'sel' : ''} onClick={() => avecWa ? choisir(c) : ouvrirFiche(c.code)}>
         <td><span className="a-code">{c.code}</span></td><td><b>{c.nom}</b></td>
         {avecWa && <td>{c.whatsapp_patron ? <span className="a-tel"><Icone n="whatsapp" t={16} />{telFr(c.whatsapp_patron)}</span> : <span className="muted">—</span>}</td>}
         <td><Badge s={c.statut} /></td><td>{finTxt(c)}</td><td className="n">{c.nb_articles}</td><td className="n">{c.nb_ventes}</td>
@@ -336,7 +338,11 @@ export default function Admin({ debut }) {
         <div className="a-seg">{filtres.slice(0, 4).map(([k, l]) => <button type="button" key={k} className={filtre === k ? 'on' : ''} onClick={() => setFiltre(k)}>{l}</button>)}</div></div>
         <TableClients liste={visibles} max={bureau ? 7 : 6} />
         {visibles.length > 7 && <button type="button" className="a-plus" onClick={() => setVue('clients')}>Voir les {visibles.length} clients</button>}</section>
-      <section className="a-carte"><h3>À faire aujourd'hui</h3><ListeAFaire /></section>
+      <section className="a-carte af"><h3>À faire aujourd'hui</h3><ListeAFaire />
+        <div className="a-semaine"><p className="a-sur">Cette semaine</p><div className="a-trio">
+          <div><b>{cetteSemaine}</b><small>nouveaux clients</small></div>
+          <div><b>{dollars(payees.filter(f => -joursAvant(String(f.payee_le || f.created_at).slice(0, 10)) < 7).reduce((t, f) => t + Number(f.montant || 0), 0))}</b><small>encaissés</small></div>
+          <div><b>{tousEssais.filter(e => e.statut_effectif === 'en_cours' && e.active).length}</b><small>essais activés</small></div></div></div></section>
     </div>
   </>;
 
@@ -347,6 +353,10 @@ export default function Admin({ debut }) {
       <div><dt>{['essai', 'risque'].includes(premier.statut) ? 'Fin de l\'essai' : 'Payé jusqu\'au'}</dt><dd>{finTxt(premier)}</dd></div>
       <div><dt>Modules</dt><dd>{(premier.modules || []).map(x => x === 'stock' ? 'Stock' : 'Arrivage').join(' · ') || '—'}</dd></div>
       <div><dt>Boutiques</dt><dd>{premier.nb_boutiques}</dd></div><div><dt>Vendeurs</dt><dd>{premier.nb_vendeurs}</dd></div>
+      <div><dt>Responsable</dt><dd>{premier.patron_nom || '—'}</dd></div>
+      <div><dt>WhatsApp</dt><dd>{premier.whatsapp_patron ? <span className="a-tel"><Icone n="whatsapp" t={15} />{telFr(premier.whatsapp_patron)}</span> : '—'}</dd></div>
+      <div><dt>Client depuis</dt><dd>{new Date(premier.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}</dd></div>
+      <div><dt>Abonnement</dt><dd>{premier.montant_mensuel} $ par mois</dd></div>
       <div><dt>Activé</dt><dd>{premier.nb_articles >= 5 && premier.nb_ventes >= 1 ? <span className="a-ok"><Icone n="valide" t={17} />5 articles et 1 vente</span> : `${premier.nb_articles} articles · ${premier.nb_ventes} ventes`}</dd></div>
     </dl>
     <p className="a-sur">Ventes des 7 jours</p>
@@ -358,7 +368,7 @@ export default function Admin({ debut }) {
     <div className="a-chips">{filtres.map(([k, l, n]) => <button type="button" key={k} className={filtre === k ? 'on' : ''} onClick={() => setFiltre(k)}>{l} · {n}</button>)}</div>
     <div className={'a-grille' + (bureau ? ' g-clients' : '')}>
       <div className="a-col">
-        <section className="a-carte"><TableClients liste={visibles} wa /></section>
+        <section className="a-carte"><TableClients liste={visibles} wa max={nbC} />{visibles.length > nbC && <button type="button" className="a-plus" onClick={() => setNbC(nbC + 12)}>Voir {Math.min(12, visibles.length - nbC)} clients de plus ({visibles.length - nbC} restants)</button>}</section>
         <div className="a-grille g-11">
           <section className="a-carte"><h3>Nouveaux clients par semaine</h3><Barres valeurs={parSemaine(clients.map(c => c.created_at))} etiquettes={etiqSem} fort={7} format={v => v} haut={150} /></section>
           <section className="a-carte"><h3>Clients par statut</h3><Jauges lignes={[['Payés', nb('paye'), nb('paye')], ['En essai', nb('essai'), nb('essai')], ['En attente', nb('attente'), nb('attente')], ['Expirés', nb('expire'), nb('expire')]]} /></section>
@@ -414,21 +424,27 @@ export default function Admin({ debut }) {
         <div className="a-seg">{[['en_cours', 'En cours'], ['expire', 'Expirés'], ['converti', 'Convertis']].map(([k, l]) => <button type="button" key={k} className={ongletE === k ? 'on' : ''} onClick={() => setOngletE(k)}>{l}</button>)}</div></div>
         {!essaisListe.length ? <p className="a-vide">Aucun essai ici pour le moment.</p> : bureau ?
           <table className="a-table"><thead><tr><th>Client</th><th>Avancement</th><th className="n">Articles</th><th className="n">Ventes</th><th>Activé</th><th>Dernière visite</th><th /></tr></thead>
-            <tbody>{essaisListe.map(e => { const c = infoE(e), tot = 7 + (e.jours_prolongation || 0), pct = Math.min(100, (e.jour_essai || 0) / tot * 100), mal = !e.active && (e.jour_essai || 0) >= 3;
+            <tbody>{essaisListe.slice(0, nbE).map(e => { const c = infoE(e), tot = 7 + (e.jours_prolongation || 0), pct = Math.min(100, (e.jour_essai || 0) / tot * 100), mal = !e.active && (e.jour_essai || 0) >= 3;
               return <tr key={e.code} onClick={() => ouvrirFiche(e.code)}><td><b>{c.nom || e.code}</b><small className="d">{e.code}</small></td>
                 <td><span className="a-av"><span className={'jauge-d' + (mal ? ' mal' : '')}><i style={{ width: `${Math.max(4, pct)}%` }} /></span>{e.statut_effectif === 'en_cours' ? `jour ${Math.min(e.jour_essai, tot)}/${tot}` : e.statut_effectif === 'converti' ? 'payant' : 'fini'}</span></td>
                 <td className="n">{e.nb_articles}</td><td className="n">{e.ventes_valides}</td>
                 <td>{e.active ? <span className="a-ok"><Icone n="valide" t={16} />Activé</span> : <span className="muted">Pas encore</span>}</td>
                 <td className={e.niveau === 'a_risque' ? 'rouge' : ''}>{dernier(e.derniere_activite)}</td>
                 <td>{e.active || e.statut_effectif === 'converti' ? <button type="button" className="a-lien">Ouvrir</button> : <span onClick={ev => ev.stopPropagation()}><Wa tel={c.whatsapp_patron} cls="a-pill wa">Relancer</Wa></span>}</td></tr>; })}</tbody></table>
-          : <div className="a-liste">{essaisListe.map(e => { const c = infoE(e), tot = 7 + (e.jours_prolongation || 0), mal = !e.active && (e.jour_essai || 0) >= 3;
+          : <div className="a-liste">{essaisListe.slice(0, nbE).map(e => { const c = infoE(e), tot = 7 + (e.jours_prolongation || 0), mal = !e.active && (e.jour_essai || 0) >= 3;
             return <div key={e.code} className="a-essai" onClick={() => ouvrirFiche(e.code)}><div className="a-eh"><b>{c.nom || e.code}</b>{e.active ? <span className="a-st paye">Activé</span> : <Wa tel={c.whatsapp_patron} cls="a-pill">Relancer</Wa>}</div>
               <small>jour {Math.min(e.jour_essai, tot)} sur {tot} · {e.nb_articles} articles · {e.ventes_valides} ventes</small><span className={'jauge-d' + (mal ? ' mal' : '')}><i style={{ width: `${Math.max(4, Math.min(100, e.jour_essai / tot * 100))}%` }} /></span></div>; })}</div>}
+        {essaisListe.length > nbE && <button type="button" className="a-plus" onClick={() => setNbE(nbE + 8)}>Voir {Math.min(8, essaisListe.length - nbE)} essais de plus ({essaisListe.length - nbE} restants)</button>}
       </section>
       <div className="a-col">
         <section className="a-carte"><h3>À relancer aujourd'hui</h3>{(() => { const r = tousEssais.filter(e => e.statut_effectif === 'en_cours' && (e.niveau === 'a_risque' || (!e.active && e.jours_restants <= 2))).slice(0, 5);
           return !r.length ? <p className="a-vide">Personne à relancer pour le moment.</p> : <div className="a-faire">{r.map(e => { const c = infoE(e); return <div key={e.code} className="a-fl"><span className="ico-k att"><Icone n="alerte" t={20} /></span>
             <span className="t"><b>{c.nom || e.code}</b><small>{e.nb_articles} articles, {e.ventes_valides} vente(s) · {dernier(e.derniere_activite)}</small></span><Wa tel={c.whatsapp_patron} cls="a-pill wa">WhatsApp</Wa></div>; })}</div>; })()}</section>
+        <section className="a-carte"><h3>Où en sont les essais</h3>{(() => { const ec = tousEssais.filter(e => e.statut_effectif === 'en_cours'); return <Jauges lignes={[
+          ['Activés (5 articles et 1 vente)', ec.filter(e => e.active).length, ec.filter(e => e.active).length],
+          ['Ont commencé, pas encore activés', ec.filter(e => !e.active && (e.nb_articles > 0 || e.ventes_valides > 0)).length, ec.filter(e => !e.active && (e.nb_articles > 0 || e.ventes_valides > 0)).length],
+          ['Rien fait pour le moment', ec.filter(e => !e.nb_articles && !e.ventes_valides).length, ec.filter(e => !e.nb_articles && !e.ventes_valides).length],
+          ['Finissent dans 2 jours ou moins', ec.filter(e => e.jours_restants <= 2).length, ec.filter(e => e.jours_restants <= 2).length]]} />; })()}</section>
         <section className="a-carte"><h3>Nouveaux essais par semaine</h3><Barres valeurs={parSemaine(tousEssais.map(e => e.debut).filter(Boolean))} etiquettes={etiqSem} fort={7} format={v => v} haut={150} /></section>
       </div>
     </div>
