@@ -27,7 +27,7 @@ async function session(sb) {
     err.couleurs = { couleur: e?.couleur, couleur2: e?.couleur2 };
     // Abonnement simplement arrivé à sa date de fin (pas suspendu à la main) : le client peut payer lui-même pour rentrer.
     if (e && e.installation_payee && e.abonnement_actif !== false && Number(e.montant_mensuel) > 0) {
-      try { err.facture = (await creerFacture(sb, e, 'mensuel')).facture_id; err.montant = Number(e.montant_mensuel); }
+      try { err.facture = (await creerFacture(sb, e, 'mensuel')).facture_id; err.montant = Number(e.montant_mensuel); err.nom = e.nom; }
       catch (x) { console.warn('facture abonnement expiré :', x?.message || x); }
     }
     throw err;
@@ -889,6 +889,6 @@ export async function POST(req, { params }) {
   } catch (err) {
     const status = err instanceof Erreur ? err.status : 500;
     if (status === 500) console.error(err);
-    return NextResponse.json({ ok: false, erreur: status === 500 ? 'Erreur du serveur, réessayez.' : err.message, ...(err.couleurs ? { couleurs: err.couleurs } : {}), ...(err.deja ? { deja_compte: true } : {}), ...(err.facture ? { facture: err.facture, montant: err.montant } : {}) }, { status });
+    return NextResponse.json({ ok: false, erreur: status === 500 ? 'Erreur du serveur, réessayez.' : err.message, ...(err.couleurs ? { couleurs: err.couleurs } : {}), ...(err.deja ? { deja_compte: true } : {}), ...(err.facture ? { facture: err.facture, montant: err.montant, nom: err.nom } : {}) }, { status });
   }
 }

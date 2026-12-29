@@ -5,7 +5,7 @@ async function api(action, body = {}) {
   const r = await fetch('/api/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({ ok: false, erreur: 'Pas de connexion internet.' }));
   if (r.status === 423 && typeof window !== 'undefined') window.dispatchEvent(new Event('caisse-verrouillee'));
-  if (!j.ok) { const e = new Error(j.erreur || 'Erreur'); e.status = r.status; e.couleurs = j.couleurs; e.deja = !!j.deja_compte; e.facture = j.facture || null; e.montant = j.montant ?? null; throw e; }
+  if (!j.ok) { const e = new Error(j.erreur || 'Erreur'); e.status = r.status; e.couleurs = j.couleurs; e.deja = !!j.deja_compte; e.facture = j.facture || null; e.montant = j.montant ?? null; e.nom = j.nom || ''; throw e; }
   return j;
 }
 const money = (n, d) => (Math.round(Number(n || 0) * 100) / 100).toLocaleString('fr-FR') + ' ' + (d || '$');
