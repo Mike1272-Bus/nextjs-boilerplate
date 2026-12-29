@@ -659,6 +659,45 @@ const actions = {
     return { rappels: out };
   },
 
+  // Vue d'ensemble de l'espace administrateur (lecture seule) : tous les clients, leurs chiffres, l'argent encaissé
+  async admin_vue(sb, b) {
+    admin(b);
+    const { data: ents, error } = await sb.from('entreprises').select(CHAMPS_ADMIN + ',modules,created_at').order('created_at', { ascending: false }).limit(500);
+    if (error) throw new Erreur(error.message);
+    const liste = ents || [];
+    const parEnt = rows => (rows || []).reduce((m, r) => (m[r.entreprise_id] = (m[r.entreprise_id] || 0) + 1, m), {});
+    const [{ data: us }, { data: bqs }, { data: fac }, { count: nInscr }, essais, chiffres] = await Promise.all([
+      sb.from('utilisateurs').select('entreprise_id,nom,role,created_at').eq('actif', true).order('created_at'),
+      sb.from('boutiques').select('entreprise_id'),
+      sb.from('factures').select('id,numero,type,montant,statut,operateur,telephone,transaction,payee_le,declaree_le,created_at,entreprise_id').in('statut', ['payee', 'declaree']).order('created_at', { ascending: false }).limit(500),
+      sb.from('inscriptions').select('id', { count: 'exact', head: true }).eq('statut', 'nouvelle'),
+      sb.from('cs_essais').select('code,statut_effectif,niveau,active,jour_essai,jours_restants,jours_prolongation,nb_articles,ventes_valides,derniere_activite,debut').then(r => r.data || [], () => []),
+      Promise.all(liste.map(e => Promise.all([
+        sb.from('articles').select('id', { count: 'exact', head: true }).eq('entreprise_id', e.id),
+        sb.from('mouvements').select('id', { count: 'exact', head: true }).eq('entreprise_id', e.id).eq('type', 'vente')
+      ]).then(([a, v]) => [a.count || 0, v.count || 0], () => [0, 0])))
+    ]);
+    const patrons = {}, vendeurs = parEnt((us || []).filter(u => u.role === 'vendeur')), boutiques = parEnt(bqs);
+    for (const u of us || []) if (u.role === 'patron' && !patrons[u.entreprise_id]) patrons[u.entreprise_id] = u.nom;
+    const code = Object.fromEntries(liste.map(e => [e.id, e]));
+    const clients = liste.map((e, i) => { const { id, ...ent } = e;
+      return { ...avecEssai(ent), patron_nom: patrons[id] || '', nb_articles: chiffres[i][0], nb_ventes: chiffres[i][1], nb_boutiques: boutiques[id] || 0, nb_vendeurs: vendeurs[id] || 0 }; });
+    const factures = (fac || []).map(({ entreprise_id, ...f }) => ({ ...f, numero: numFacture(f), code: code[entreprise_id]?.code || '', nom: code[entreprise_id]?.nom || '' }));
+    return { clients, factures, essais, inscriptions: nInscr || 0, aujourdhui: aujourdhui(), maintenant: new Date().toISOString() };
+  },
+  // Ventes des 7 derniers jours d'un client (nombre par jour), pour sa fiche
+  async admin_ventes7(sb, b) {
+    admin(b);
+    const { data: e } = await sb.from('entreprises').select('id').ilike('code', txt(b.code, 40)).maybeSingle();
+    if (!e) throw new Erreur('Code entreprise inconnu.');
+    const debut = ajouterJours(aujourdhui(), -6);
+    const { data } = await sb.from('mouvements').select('created_at').eq('entreprise_id', e.id).eq('type', 'vente').gte('created_at', debut + 'T00:00:00+02:00').limit(5000);
+    const jours = Array.from({ length: 7 }, (_, k) => ajouterJours(debut, k));
+    const n = Object.fromEntries(jours.map(j => [j, 0]));
+    for (const m of data || []) { const j = new Date(new Date(m.created_at).getTime() + 2 * 3600e3).toISOString().slice(0, 10); if (j in n) n[j]++; }
+    return { jours, ventes: jours.map(j => n[j]) };
+  },
+
   // Tableau de bord des essais gratuits : lecture seule de la vue cs_essais (réservée à service_role)
   async admin_essais(sb, b) {
     admin(b);
