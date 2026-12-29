@@ -38,7 +38,7 @@ export function LogoBoutique({ me, t = 44 }) {
     {l ? <img src={l} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : initiales(me.entreprise.nom)[0]}</div>;
 }
 
-function ChoixImage({ titre, aide, valeur, mode, enregistrer, rond, notif }) {
+export function ChoixImage({ titre, aide, valeur, mode, enregistrer, rond, notif }) {
   const f = useRef(null); const [busy, setBusy] = useState(false);
   const choisir = async e => {
     const file = e.target.files?.[0]; e.target.value = '';

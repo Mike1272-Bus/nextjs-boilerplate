@@ -65,7 +65,7 @@ export default function App() {
 
   const P = { me, notif, retour, recharger: charger, sup, ouvrirControle: () => setCtrl(true), rechargerSup };
   const ecrans = { vente: <Mouvement {...P} type="vente" />, reception: <Mouvement {...P} type="reception" />, stock: <Stock {...P} ouvrir={ouvrir} />,
-    articles: <Stock {...P} ouvrir={ouvrir} />, rapport: <Rapport {...P} />, historique: <Historique {...P} />, clients: <Clients {...P} />,
+    articles: <Stock {...P} ouvrir={ouvrir} />, rapport: <Rapport {...P} />, historique: <Historique {...P} />, clients: <Clients {...P} ouvrir={ouvrir} />,
     arrivage: <Arrivage {...P} />, parametres: <Parametres {...P} />, aide: <Aide {...P} ouvrir={ouvrir} /> };
   return (
     <Animations><div className={'app' + (vue === 'accueil' ? ' sur-accueil' : '')}>
