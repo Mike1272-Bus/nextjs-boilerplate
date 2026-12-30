@@ -165,6 +165,49 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger }
   const bandeau = reste !== null && (me.entreprise.essai || reste <= 3);
   const h = new Date().getHours(); const salut = h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir';
   const ini = String(me.user.nom || '?').trim().split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase();
+  const bureau = useBureau();
+  if (bureau) return (<div className="accueil pc">
+    <div className="entete">
+      <div className="qui"><small>{salut}, {me.user.nom}</small><b>{me.entreprise.nom}</b></div>
+      {md.includes('stock') && <button className="gros-vendre" onClick={() => ouvrir('vente')}><span className="rond-p"><Icone3D n="vente" t={44} /></span>Nouvelle vente<kbd>touche V</kbd><Icone n="plus" t={28} /></button>}
+    </div>
+    <CaisseBandeau sup={sup} ouvrir={ouvrirControle} />
+    {bandeau && <div className="card bandeau-essai" style={{ background: reste <= 2 ? 'var(--orange-f)' : 'var(--citron-f)', boxShadow: 'none' }}>
+      <b style={{ display: 'block', color: reste <= 2 ? 'var(--orange)' : 'var(--citron-t)' }}>{me.entreprise.essai ? 'Essai gratuit' : 'Abonnement'} : {reste > 1 ? `encore ${reste} jours` : reste === 1 ? 'dernier jour demain' : 'dernier jour aujourd\'hui'} (jusqu'au {finFr})</b>
+      <span className="muted">Ensuite : {me.entreprise.montant_mensuel} $ par mois pour garder l'application active. Vos données restent en sécurité.</span>
+      {p && reste <= 3 && <a className="btn petit" style={{ marginTop: 10 }} href={`https://wa.me/243831710181?text=${encodeURIComponent(`Bonjour Mike, je veux continuer My automation pour ${me.entreprise.nom} (${me.entreprise.montant_mensuel} $ par mois).`)}`} target="_blank" rel="noreferrer">Continuer avec My automation</a>}
+    </div>}
+    <div className="colonnes">
+      <div className="col">
+        {md.includes('stock') && (t ? <section className="caisse" aria-label="Caisse du jour"><div className="corps-c">
+          <div className="haut"><span className="lib">{me.entreprise.debut_journee ? `Ventes depuis ${me.entreprise.debut_journee}h` : 'Ventes du jour'} · {bq ? bq.nom : 'toutes les boutiques'}</span>
+            {evol !== null && <span className="evol"><Icone n={evol >= 0 ? 'hausse' : 'baisse'} t={13} />{evol >= 0 ? '+' : ''}{evol} %</span>}</div>
+          <div className="total"><Compteur valeur={auj.total} format={fmt} /></div>
+          <div className="sous-chiffres">
+            <div className="sc"><span>Articles vendus</span><b>{auj.nb}</b></div>
+            <div className="sc"><span>7 derniers jours</span><b>{money(Math.round(t.semaine), d)}</b></div>
+            <div className="sc"><span>Hier</span><b>{money(Math.round(hier?.total || 0), d)}</b></div>
+            <div className="sc"><span>Le plus vendu</span><b>{t.top ? `${t.top.nom} (${t.top.quantite})` : '—'}</b></div>
+          </div></div></section> : <div className="squelette" style={{ height: 230 }} aria-busy="true" />)}
+        {md.includes('stock') && <StockASurveiller me={me} ouvrir={ouvrir} bref />}
+        {!md.includes('stock') && md.includes('arrivage') && <button className="action-vente" onClick={() => ouvrir('arrivage')}>
+          <span className="tx"><span className="plus"><Icone n="arrivage" t={20} /></span><b>Nouvel arrivage</b><small>Prévenir vos clients sur WhatsApp</small></span>
+          <span className="ill-3d"><Icone3D n="arrivage" t={70} /></span></button>}
+      </div>
+      <div className="col">
+        {t && <section className="graph" aria-label="Ventes des 7 derniers jours">
+          <div className="haut"><b>Cette semaine</b><span>{money(Math.round(t.semaine), d)}</span></div>
+          <AireSemaine serie={t.serie} aujourdhui={auj.date} format={v => money(Math.round(v), d)} />
+        </section>}
+        <div className="raccourcis-bloc"><div className="titre-section"><h2>Raccourcis</h2></div>
+          <div className="liste">{raccourcis(me).map(([id, ic, ti, s, ton]) => <Raccourci key={id} ic={ic} titre={ti} s={s} ton={ton} onClick={() => ouvrir(id)} />)}</div></div>
+        {md.includes('stock') && md.includes('arrivage') && <button className="action-vente" onClick={() => ouvrir('arrivage')}>
+          <span className="tx"><span className="plus"><Icone n="arrivage" t={20} /></span><b>Nouvel arrivage</b><small>Prévenir vos clients sur WhatsApp</small></span>
+          <span className="ill-3d"><Icone3D n="arrivage" t={70} /></span></button>}
+      </div>
+    </div>
+    <FeuilleProfil me={me} ouvert={profil} fermer={() => setProfil(false)} notif={notif} recharger={recharger} />
+  </div>);
   return (<div className="accueil">
     <header className="bande">
       <div className="entete">
@@ -216,7 +259,7 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger }
       </section>}
       {md.includes('arrivage') && <button className="action-vente" onClick={() => ouvrir('arrivage')}>
         <span className="tx"><span className="plus"><Icone n="arrivage" t={20} /></span><b>Nouvel arrivage</b><small>Prévenir vos clients sur WhatsApp</small></span>
-        <img className="ill-3d" src="/i3d/arrivage-grand.webp" alt="" width="128" height="128" />
+        <span className="ill-3d"><Icone3D n="arrivage" t={70} /></span>
       </button>}
       {md.includes('stock') && <StockASurveiller me={me} ouvrir={ouvrir} />}
       <div className="raccourcis-bloc"><div className="titre-section"><h2>Raccourcis</h2></div>
@@ -227,22 +270,35 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger }
 }
 
 // Ordinateur seulement : les articles à commander, en tableau (sur téléphone, l'écran Stock fait ce travail)
-function StockASurveiller({ me, ouvrir }) {
+function StockASurveiller({ me, ouvrir, bref }) {
   const bureau = useBureau();
   const [articles, setArticles] = useState(null);
-  useEffect(() => { if (bureau) api('articles').then(j => setArticles(j.articles)).catch(() => setArticles([])); }, [bureau]);
-  if (!bureau) return null;
+  useEffect(() => { api('articles').then(j => setArticles(j.articles)).catch(() => setArticles([])); }, []);
   const d = me.entreprise.devise, ids = me.user.role === 'vendeur' && me.user.boutique_id ? [me.user.boutique_id] : me.boutiques.map(b => b.id);
-  const qte = a => ids.reduce((t, id) => t + (a.stock?.[id] ?? 0), 0);
-  const liste = (articles || []).map(a => ({ a, q: qte(a) })).filter(x => x.q <= x.a.seuil_alerte).sort((x, y) => x.q - y.q).slice(0, 6);
-  return (
+  const nomB = id => me.boutiques.find(b => b.id === id)?.nom || '';
+  const liste = (articles || []).flatMap(a => ids.map(id => ({ a, id, q: a.stock?.[id] ?? 0 }))).filter(x => x.q <= x.a.seuil_alerte).sort((x, y) => x.q - y.q).slice(0, bureau ? 8 : 4);
+  const ph = a => a.photo ? <span className="ph-art" style={{ width: 40, height: 40 }}><img src={a.photo} alt="" /></span> : <span className="ph-art ini" style={{ width: 40, height: 40, fontSize: 16 }}>{String(a.nom).trim()[0]?.toUpperCase()}</span>;
+  const badge = q => <span className={'badge ' + (q <= 0 ? 'zero' : 'bas')}>{q <= 0 ? 'Rupture' : 'À commander'}</span>;
+  const total = a => ids.reduce((t, id) => t + (a.stock?.[id] ?? 0), 0);
+  const tous = articles || [];
+  const nbBas = tous.filter(a => { const q = total(a); return q > 0 && q <= a.seuil_alerte; }).length, nbZero = tous.filter(a => total(a) <= 0).length;
+  const valeur = tous.reduce((t, a) => t + Math.max(0, total(a)) * Number(a.prix_achat || a.prix_vente || 0), 0);
+  const minis = bref && <div className="minis stock-bref" aria-label="Votre stock en bref">
+    <button className="carte-mini" onClick={() => ouvrir('stock')}><Icone3D n="cartons" t={36} /><span><b>{articles ? tous.length : '…'}</b><small>articles</small></span></button>
+    {me.user.role === 'patron' && <button className="carte-mini" onClick={() => ouvrir('stock')}><Icone3D n="argent" t={36} ton="ok" /><span><b>{articles ? money(Math.round(valeur), d) : '…'}</b><small>valeur du stock</small></span></button>}
+    <button className="carte-mini att" onClick={() => ouvrir('stock')}><Icone3D n="alerte" t={36} ton="att" /><span><b>{articles ? nbBas : '…'}</b><small>à commander</small></span></button>
+    <button className="carte-mini dan" onClick={() => ouvrir('stock')}><Icone3D n="rupture" t={36} ton={nbZero ? 'dan' : undefined} /><span><b>{articles ? nbZero : '…'}</b><small>en rupture</small></span></button>
+  </div>;
+  return (<>{minis}
     <section className="bloc surveiller" aria-label="Stock à surveiller">
       <h3>Stock à surveiller <button onClick={() => ouvrir('stock')}>Voir tout le stock</button></h3>
       {articles === null ? <div className="squelette" style={{ height: 160 }} aria-busy="true" /> : !liste.length ? <p className="muted" style={{ padding: '6px 2px 4px' }}>Rien à commander : tous vos articles sont au-dessus du seuil d'alerte.</p> :
-        <table className="tableau"><thead><tr><th>Article</th><th>Catégorie</th><th>Prix</th><th>En stock</th><th></th></tr></thead>
-          <tbody>{liste.map(({ a, q }) => <tr key={a.id}><td><b>{a.nom}</b></td><td>{a.categorie || '—'}</td><td>{money(a.prix_vente, d)}</td><td>{q}</td>
-            <td><span className={'badge ' + (q <= 0 ? 'zero' : 'bas')}>{q <= 0 ? 'Rupture' : 'À commander'}</span></td></tr>)}</tbody></table>}
-    </section>
+        bureau ? <table className="tableau"><thead><tr><th>Article</th><th>Boutique</th><th>Prix</th><th>En stock</th><th></th></tr></thead>
+          <tbody>{liste.map(({ a, id, q }) => <tr key={a.id + id}><td><span className="art">{ph(a)}<b>{a.nom}</b></span></td><td>{nomB(id)}</td><td>{money(a.prix_vente, d)}</td><td><b className={q <= 0 ? 'q-lue zero' : 'q-lue bas'}>{q}</b></td><td>{badge(q)}</td></tr>)}</tbody></table>
+        : <div>{liste.map(({ a, id, q }) => <div key={a.id + id} className="rk">{ph(a)}<div className="t"><b>{a.nom}</b><small>{q} en stock{ids.length > 1 ? ' · ' + nomB(id) : ''}</small></div>{badge(q)}</div>)}</div>}
+      {bref && articles && ids.length > 0 && (() => { const parB = ids.map(id => [nomB(id), tous.reduce((t, a) => t + Math.max(0, a.stock?.[id] ?? 0), 0), tous.filter(a => (a.stock?.[id] ?? 0) <= a.seuil_alerte).length]); const mx = Math.max(1, ...parB.map(x => x[1]));
+        return <div className="sv-pied"><p className="sv-sur">Stock par boutique</p><div className="jauges">{parB.map(([n, u, al]) => <div key={n} className="jg"><div className="jg-t"><span>{n}</span><b>{u} unités{al ? ` · ${al} à surveiller` : ''}</b></div><span className="jauge-d"><i style={{ width: `${Math.max(3, u / mx * 100)}%` }} /></span></div>)}</div></div>; })()}
+    </section></>
   );
 }
 
@@ -298,7 +354,7 @@ function Mouvement({ me, notif, retour, type, sup, ouvrirControle }) {
       <h2>{vente ? 'Panier du client' : 'Articles reçus'}</h2>
       <div className="list">{lignes.map(({ a, n }) => (
         <div key={a.id} className="item"><div className="t"><b>{a.nom}</b><small>{vente ? `${n} × ${money(a.prix_vente, d)} = ${money(n * a.prix_vente, d)}` : `stock actuel ${stockDe(a)}`}</small></div>
-          <div className="stepper" style={{ margin: 0, maxWidth: 150 }}><button onClick={() => fixer(a, n - 1)} aria-label="Moins">−</button>
+          <div className="stepper petit"><button onClick={() => fixer(a, n - 1)} aria-label="Moins">−</button>
             <input value={n} inputMode="numeric" aria-label="Quantité" onChange={e => fixer(a, parseInt(e.target.value) || 0)} /><button onClick={() => ajouter(a)} aria-label="Plus">+</button></div></div>))}</div>
       {vente && <div className="total-vente"><span>Total à encaisser</span><b>{money(total, d)}</b></div>}
       {trop.map(l => <p key={l.a.id} className="erreur" style={{ marginTop: 0, marginBottom: 8 }}><Icone n="non" t={18} />Il n'y a que {stockDe(l.a)} {l.a.nom} en stock.</p>)}
@@ -401,4 +457,4 @@ function Stock({ me, notif, retour, ouvrir }) {
   </>);
 }
 
-export { Login, Accueil, Mouvement, Stock, Raccourci, raccourcis };
+export { Login, Accueil, Mouvement, Stock, Raccourci, raccourcis, VueDepots, JournalRenouvellement };
