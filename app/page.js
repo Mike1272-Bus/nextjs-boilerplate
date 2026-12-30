@@ -2,16 +2,18 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import AbonnementTermine from './_ui/abonnement';
 import { api, money, RAYONS, appliquerCouleurs, Bar, useArticles, ChoixBoutique, boutiqueDefaut } from './_ui/base';
-import { Login, Accueil, Mouvement, Stock, Raccourci, raccourcis } from './_ui/e1';
+import { Login, Accueil, Raccourci, raccourcis } from './_ui/e1';
+import { Mouvement } from './_ui/mouvement';
+import { Stock } from './_ui/stock';
 import { Icone } from './_ui/icones';
 import { Pause } from './_ui/illus';
 import { Feuille, m } from './_ui/anim';
-import { Articles, Rapport, Historique } from './_ui/e2';
+import { Rapport, Historique } from './_ui/suivi';
 import { Clients, Arrivage, Parametres } from './_ui/e3';
 import { Animations, Ecran, Notification } from './_ui/anim';
 import { useSupervision, ControleSupervision } from './_ui/supervision';
 import { LogoBoutique } from './_ui/profil';
-import { Icone3D } from './_ui/icones';
+import { Aide } from './_ui/aide';
 import { useBureau } from './_ui/bureau';
 import { garderMe, meGarde, oublierCopies, useVentesAttente, garderArticles } from './_ui/horsligne';
 import { VerrouEmpreinte } from './_ui/verrou';
@@ -64,7 +66,7 @@ export default function App() {
       const g = e.reseau ? meGarde() : null;
       if (g?.user) { appliquerCouleurs(g.entreprise); setMe(g); setEtat('ok'); return; }
       if (e.couleurs) appliquerCouleurs(e.couleurs);
-      setAPayer(e.status === 402 && e.facture ? { id: e.facture, montant: e.montant, nom: e.nom } : null);
+      setAPayer(e.status === 402 && e.facture ? { id: e.facture, montant: e.montant, nom: e.nom, fin: e.fin } : null);
       setEtat(e.status === 503 ? 'nodb' : e.status === 402 ? 'suspendu' : 'login');
     }
   }, []);
@@ -75,7 +77,7 @@ export default function App() {
 
   if (etat === 'chargement') return <div className="app"><div className="page" style={{ paddingTop: 70 }} aria-busy="true"><div className="squelette" style={{ height: 210 }} /><div className="kpis"><div className="squelette" style={{ height: 76 }} /><div className="squelette" style={{ height: 76 }} /></div><div className="squelette" style={{ height: 76 }} /></div></div>;
   if (etat === 'nodb') return <div className="login"><div className="haut"><div className="marque"><div className="logo img"><img src="/logo-hermes.png" alt="" /></div>Hermes</div><h1>Presque prêt</h1><p>L'application est installée, mais la base de données n'est pas encore connectée. My automation s'en occupe.</p></div></div>;
-  if (etat === 'suspendu' && aPayer && !ios) return <AbonnementTermine factureId={aPayer.id} montant={aPayer.montant} nomBoutique={aPayer.nom} onPaye={charger}
+  if (etat === 'suspendu' && aPayer && !ios) return <AbonnementTermine factureId={aPayer.id} montant={aPayer.montant} nomBoutique={aPayer.nom} fin={aPayer.fin} onPaye={charger}
     onChangerCompte={async () => { await api('logout').catch(() => {}); setAPayer(null); setEtat('login'); }} />;
   if (etat === 'suspendu') return <div className="login"><div className="haut"><div className="marque"><div className="logo img"><img src="/logo-hermes.png" alt="" /></div>Hermes</div>
     {aPayer && ios ? <><h1>Abonnement terminé</h1><p>Vos données sont conservées. Pour retrouver votre application, contactez My automation.</p></>
@@ -89,8 +91,8 @@ export default function App() {
 
   const P = { me, notif, retour, recharger: charger, sup, ouvrirControle: () => setCtrl(true), rechargerSup, file };
   const ecrans = { vente: <Mouvement {...P} type="vente" />, reception: <Mouvement {...P} type="reception" />, stock: <Stock {...P} ouvrir={ouvrir} />,
-    articles: <Articles {...P} />, rapport: <Rapport {...P} />, historique: <Historique {...P} />, clients: <Clients {...P} />,
-    arrivage: <Arrivage {...P} />, parametres: <Parametres {...P} /> };
+    articles: <Stock {...P} ouvrir={ouvrir} />, rapport: <Rapport {...P} />, historique: <Historique {...P} />, clients: <Clients {...P} ouvrir={ouvrir} />,
+    arrivage: <Arrivage {...P} />, parametres: <Parametres {...P} />, aide: <Aide {...P} ouvrir={ouvrir} /> };
   return (
     <Animations><div className={'app' + (vue === 'accueil' ? ' sur-accueil' : '')}>
       <MenuLateral me={me} vue={vue} ouvrir={v => v === vue ? null : v === 'accueil' ? retour() : ouvrir(v)} onLogout={() => deconnecter().catch(e => notif(e.message, 1))} />
@@ -111,25 +113,27 @@ export default function App() {
 }
 
 
-// Barre d'onglets du bas : la pastille glisse vers l'onglet touché
+// Barre d'onglets du bas (téléphone) : Accueil, Stock, gros bouton rond « Vendre » au milieu, Rapport, Aide
 function Onglets({ me, vue, ouvrir, plus }) {
-  const md = me.entreprise.modules || [];
+  const md = me.entreprise.modules || [], p = me.user.role === 'patron', stock = md.includes('stock');
   const o = [['accueil', 'accueil', 'Accueil']];
-  if (md.includes('stock')) o.push(['vente', 'panier', 'Vendre'], ['stock', 'stock', 'Stock']);
-  if (md.includes('arrivage')) o.push(['arrivage', 'arrivage', 'Arrivage']);
-  const actif = o.some(x => x[0] === vue) ? vue : 'plus';
+  if (stock) o.push(['stock', 'stock', 'Stock'], ['vente', 'vente', 'Vendre'], p ? ['rapport', 'rapport', 'Rapport'] : ['historique', 'historique', 'Historique']);
+  else if (md.includes('arrivage')) o.push(['clients', 'clients', 'Clients']);
+  o.push(['aide', 'aide', 'Aide']);
+  const actif = vue;
   return (
     <nav className="nav" aria-label="Navigation">
-      {[...o, ['plus', 'menu', 'Plus']].map(([id, ic, l]) => (
-        <button key={id} className={actif === id ? 'on' : ''} aria-current={actif === id ? 'page' : undefined} onClick={() => id === 'plus' ? plus() : ouvrir(id)}>
-          <span className="ico">{actif === id && <m.span layoutId="pastille-nav" className="fondu" transition={{ type: 'spring', stiffness: 520, damping: 40 }} />}<Icone n={ic} t={22} /><span className="lbl">{l}</span></span>
-        </button>))}
+      {o.map(([id, ic, l]) => id === 'vente'
+        ? <button key={id} className="vendre-rond" aria-current={vue === id ? 'page' : undefined} onClick={() => ouvrir(id)}><span className="rond-v"><Icone n="vente" t={26} epais={2.2} /></span><span className="lbl">{l}</span></button>
+        : <button key={id} className={actif === id ? 'on' : ''} aria-current={actif === id ? 'page' : undefined} onClick={() => ouvrir(id)}>
+          <span className="ico"><Icone n={ic} t={23} /><span className="lbl">{l}</span></span>
+        </button>)}
     </nav>
   );
 }
 
 
-// Ordinateur : menu à gauche (caché sur téléphone, où la barre du bas reste)
+// Ordinateur : menu bleu Hermes sur toute la hauteur, à gauche (caché sur téléphone, où la barre du bas reste)
 function MenuLateral({ me, vue, ouvrir, onLogout }) {
   const bureau = useBureau();
   const [install, setInstall] = useState(null);
@@ -139,22 +143,28 @@ function MenuLateral({ me, vue, ouvrir, onLogout }) {
     window.addEventListener('beforeinstallprompt', f); return () => window.removeEventListener('beforeinstallprompt', f);
   }, [bureau]);
   if (!bureau) return null;
-  const md = me.entreprise.modules || [];
-  const liens = [['accueil', 'accueil', 'Accueil']];
-  if (md.includes('stock')) liens.push(['stock', 'stock', 'Stock']);
-  const autres = raccourcis(me).map(([id, ic, ti]) => [id, ic, ti]);
-  const i = autres.findIndex(x => x[0] === 'clients' || x[0] === 'parametres');
-  if (md.includes('arrivage')) autres.splice(i < 0 ? autres.length : i, 0, ['arrivage', 'arrivage', 'Arrivage']);
+  const md = me.entreprise.modules || [], p = me.user.role === 'patron';
+  const boutique = [['accueil', 'accueil', 'Accueil']], suivi = [], bas = [];
+  if (md.includes('stock')) {
+    boutique.push(['stock', 'stock', 'Articles et stock'], ['reception', 'reception', 'Réception']);
+    if (p) suivi.push(['rapport', 'rapport', 'Compte rendu']);
+    suivi.push(['historique', 'historique', 'Historique']);
+  }
+  if (md.includes('arrivage')) suivi.push(['clients', 'clients', 'Clients']);
+  if (p) bas.push(['parametres', 'parametres', 'Paramètres']);
+  bas.push(['aide', 'aide', 'Aide']);
+  const actif = vue === 'articles' ? 'stock' : vue === 'arrivage' ? 'clients' : vue;
   const ini = String(me.user.nom || '?').trim().split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase();
-  const lien = ([id, ic, ti]) => <button key={id} className={vue === id ? 'on' : ''} aria-current={vue === id ? 'page' : undefined} onClick={() => ouvrir(id)}><Icone3D n={ic} t={28} />{ti}</button>;
+  const lien = ([id, ic, ti]) => <button key={id} className={actif === id ? 'on' : ''} aria-current={actif === id ? 'page' : undefined} onClick={() => ouvrir(id)}><span className="ico-m"><Icone n={ic} t={21} epais={2} /></span>{ti}</button>;
   return (
     <aside className="menu-l" aria-label="Menu">
-      <div className="marque"><img src="/logo-hermes.png" alt="" />Hermes</div>
-      {md.includes('stock') && <button className="vendre-menu" onClick={() => ouvrir('vente')}><span className="rp"><Icone3D n="vente" t={30} /></span>Nouvelle vente</button>}
-      <nav>{liens.map(lien)}<div className="sep" />{autres.map(lien)}</nav>
+      <div className="marque"><img src="/logo-carton.png" alt="" width="44" height="44" /><span>Hermes<small>{me.entreprise.nom}</small></span></div>
+      {md.includes('stock') && <button className="vendre-menu" onClick={() => ouvrir('vente')}><Icone n="vente" t={22} epais={2.2} />Nouvelle vente<kbd>V</kbd></button>}
+      <nav><div className="grp">Boutique</div>{boutique.map(lien)}{suivi.length > 0 && <div className="grp">Suivi</div>}{suivi.map(lien)}</nav>
       <div className="bas">
-        {install && <button className="installer" onClick={async () => { install.prompt(); try { await install.userChoice; } catch {} setInstall(null); }}><Icone n="plus" t={18} /><span><b>Installer Hermes</b><br />sur cet ordinateur</span></button>}
-        <div className="qui-menu"><span className="av">{me.user.photo ? <img src={me.user.photo} alt="" /> : ini}</span><span className="t"><b>{me.user.nom}</b><small>{me.user.role === 'patron' ? 'Responsable' : 'Vendeur'}</small></span>
+        <nav>{bas.map(lien)}</nav>
+        {install && <button className="installer" onClick={async () => { install.prompt(); try { await install.userChoice; } catch {} setInstall(null); }}><Icone n="telecharger" t={18} /><span><b>Installer Hermes</b><br />sur cet ordinateur</span></button>}
+        <div className="qui-menu"><span className="av">{me.user.photo ? <img src={me.user.photo} alt="" /> : ini}</span><span className="t"><b>{me.user.nom}</b><small>{p ? 'Responsable' : 'Vendeur'}</small></span>
           <button onClick={onLogout} aria-label="Se déconnecter" title="Se déconnecter"><Icone n="sortir" t={20} /></button></div>
       </div>
     </aside>

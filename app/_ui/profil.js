@@ -6,7 +6,7 @@ import { Icone } from './icones';
 import { estNatif, empreinteDisponible, empreinteActive, reglerEmpreinte, verifierEmpreinte, activerNotifications, oublierNotifications } from './natif';
 
 // Réduit la photo à 256 px (carré recadré pour un visage, carré complet pour un logo) : ~15-30 Ko
-async function compresser(file, mode) {
+export async function compresser(file, mode) {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
@@ -39,7 +39,7 @@ export function LogoBoutique({ me, t = 44 }) {
     {l ? <img src={l} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : initiales(me.entreprise.nom)[0]}</div>;
 }
 
-function ChoixImage({ titre, aide, valeur, mode, enregistrer, rond, notif }) {
+export function ChoixImage({ titre, aide, valeur, mode, enregistrer, rond, notif }) {
   const f = useRef(null); const [busy, setBusy] = useState(false);
   const choisir = async e => {
     const file = e.target.files?.[0]; e.target.value = '';

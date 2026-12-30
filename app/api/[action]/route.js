@@ -27,7 +27,7 @@ async function session(sb) {
     err.couleurs = { couleur: e?.couleur, couleur2: e?.couleur2 };
     // Abonnement simplement arrivé à sa date de fin (pas suspendu à la main) : le client peut payer lui-même pour rentrer.
     if (e && e.installation_payee && e.abonnement_actif !== false && Number(e.montant_mensuel) > 0) {
-      try { err.facture = (await creerFacture(sb, e, 'mensuel')).facture_id; err.montant = Number(e.montant_mensuel); err.nom = e.nom; }
+      try { err.facture = (await creerFacture(sb, e, 'mensuel')).facture_id; err.montant = Number(e.montant_mensuel); err.nom = e.nom; err.fin = e.abonnement_fin || null; }
       catch (x) { console.warn('facture abonnement expiré :', x?.message || x); }
     }
     throw err;
@@ -264,6 +264,8 @@ const actions = {
     const row = { nom: txt(b.nom, 120), categorie: txt(b.categorie, 60) || null, unite: txt(b.unite, 30) || 'pièce',
       prix_vente: num(b.prix_vente) ?? 0, prix_achat: num(b.prix_achat), seuil_alerte: Math.max(0, Math.round(num(b.seuil_alerte) ?? 5)) };
     if (!row.nom) throw new Erreur('Donnez un nom à l\'article.');
+    // Photo facultative : envoyée seulement si elle change (null = retirer)
+    if (b.photo !== undefined) row.photo = b.photo ? imageValide(b.photo) : null;
     // Code-barres (facultatif) : unique dans l'entreprise
     if (b.code_barre !== undefined) row.code_barre = String(b.code_barre ?? '').replace(/\s+/g, '').slice(0, 64) || null;
     const ecrire = r => b.id ? sb.from('articles').update(r).eq('id', b.id).eq('entreprise_id', e.id).select('id').single()
@@ -275,7 +277,7 @@ const actions = {
       delete row.code_barre; ({ data, error } = await ecrire(row));
     }
     if (error?.code === '23505') throw new Erreur('Ce code-barres est déjà utilisé par un autre article.');
-    if (error) throw new Erreur(error.message);
+    if (error) throw ('photo' in row ? colonneManquante(error) : new Erreur(error.message));
     return { id: data?.id || b.id };
   },
   async article_delete(sb, b) {
@@ -439,7 +441,11 @@ const actions = {
   },
   async rapport(sb, b) {
     const { u, e } = await session(sb); patron(u);
-    return { rapport: await construireRapport(sb, e, ['semaine', 'mois'].includes(b.periode) ? b.periode : 'jour') };
+    const rapport = await construireRapport(sb, e, ['semaine', 'mois'].includes(b.periode) ? b.periode : 'jour');
+    // Photos des articles (si la colonne existe) pour l'écran : sans effet sur le compte rendu WhatsApp
+    const ids = [...new Set([...rapport.meilleurs, ...rapport.bas].map(x => x.article_id).filter(Boolean))];
+    if (ids.length) { const { data, error } = await sb.from('articles').select('id,photo').in('id', ids); if (!error) rapport.photos = Object.fromEntries((data || []).filter(x => x.photo).map(x => [x.id, x.photo])); }
+    return { rapport };
   },
   async rapport_envoyer(sb, b) {
     const { u, e } = await session(sb); patron(u);
@@ -955,7 +961,7 @@ const actions = {
     if (ouvert && ouvert.telephone === tel && ouvert.methode === methode) return { paiement: vuePaiement(ouvert) };
     if ((recents || []).length >= 5) throw new Erreur('Trop d\'essais pour cette facture. Réessayez dans une heure ou contactez My automation au 083 17 10 181.', 429);
     const cle = `ma-${f.numero}-${crypto.randomUUID()}`;
-    const reference_commande = `MA-${f.numero}`;
+    const reference_commande = `MA-${f.numero}-${((recents || []).length + 1)}${crypto.randomUUID().slice(0, 4)}`; // une référence par essai
     const { data: p, error } = await sb.from('paiements_fondeka').insert({ facture_id: f.id, entreprise_id: f.entreprise_id, cle_idempotence: cle,
       reference_commande, environnement: fondekaEnvironnement(), methode, telephone: tel, montant: f.montant }).select('id').single();
     if (error) throw new Erreur('Paiement indisponible pour le moment, réessayez.');
@@ -1032,6 +1038,6 @@ export async function POST(req, { params }) {
   } catch (err) {
     const status = err instanceof Erreur ? err.status : 500;
     if (status === 500) console.error(err);
-    return NextResponse.json({ ok: false, erreur: status === 500 ? 'Erreur du serveur, réessayez.' : err.message, ...(err.couleurs ? { couleurs: err.couleurs } : {}), ...(err.deja ? { deja_compte: true } : {}), ...(err.facture ? { facture: err.facture, montant: err.montant, nom: err.nom } : {}) }, { status });
+    return NextResponse.json({ ok: false, erreur: status === 500 ? 'Erreur du serveur, réessayez.' : err.message, ...(err.couleurs ? { couleurs: err.couleurs } : {}), ...(err.deja ? { deja_compte: true } : {}), ...(err.facture ? { facture: err.facture, montant: err.montant, nom: err.nom, fin: err.fin } : {}) }, { status });
   }
 }

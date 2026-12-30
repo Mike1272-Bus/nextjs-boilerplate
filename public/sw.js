@@ -2,7 +2,7 @@
 // - Pages : on essaie le réseau (5 s max), sinon on montre la dernière version gardée.
 // - Fichiers de l'app (/_next/static) : ils ne changent jamais de contenu, on les garde dès le premier passage.
 // - /api : jamais gardé (les ventes sans réseau sont gérées par l'app elle-même).
-const C = 'myauto-v18';
+const C = 'myauto-v20';
 const BASE = ['/', '/manifest.json', '/logo-192.png', '/logo.png', '/logo-hermes.png', '/favicon.ico', '/fonts/outfit-latin-800-normal.woff2'];
 
 async function preparer() {
