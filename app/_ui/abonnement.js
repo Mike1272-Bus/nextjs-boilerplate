@@ -105,7 +105,7 @@ export default function AbonnementTermine({ factureId, montant, nomBoutique, fin
           <b>{usd(total ?? base)} $</b>
           <small>{frais !== null ? `1 mois · ${usd(base)} $ + ${usd(frais)} $ de frais` : `1 mois · ${usd(base)} $ + frais Mobile Money`}</small>
         </div>
-        <img className="at-illu" src="/paiement-cartes.png" alt="" />
+        <img className="at-illu" src="/paiement-cartes.webp" alt="" />
       </div>
       <div className="at-actions">
         <button type="button" className="at-pil on" onClick={() => reseaux.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><Portefeuille />Payer maintenant</button>
