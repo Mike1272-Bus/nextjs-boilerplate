@@ -86,7 +86,7 @@ export default function AbonnementTermine({ factureId, montant, nomBoutique, onP
   return <div className="at">
     <div className="at-fond" />
     <header className="at-haut">
-      <div className="at-marque"><img src="/logo-hermes-h.svg" alt="" /><div><small>{nomBoutique || 'Votre boutique'}</small><b>Hermes</b></div></div>
+      <div className="at-marque"><img src="/logo-512.png" alt="" /><div><small>{nomBoutique || 'Votre boutique'}</small><b>Hermes</b></div></div>
       <h1>Abonnement terminé</h1>
       <p>{attend ? 'Validez la demande sur votre téléphone' : op ? 'Dernière étape : votre numéro' : 'Choisissez comment payer pour rouvrir Hermes'}</p>
     </header>

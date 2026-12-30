@@ -1,0 +1,18 @@
+{
+  "appId": "de.com.myautomation.hermes",
+  "appName": "Hermes",
+  "webDir": "www",
+  "server": {
+    "url": "https://app.myautomation.com.de",
+    "cleartext": false,
+    "errorPath": "erreur.html",
+    "allowNavigation": ["app.myautomation.com.de"]
+  },
+  "android": { "allowMixedContent": false, "backgroundColor": "#7ee8c0" },
+  "ios": { "limitsNavigationsToAppBoundDomains": true, "backgroundColor": "#7ee8c0", "contentInset": "never" },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 600, "launchAutoHide": true, "backgroundColor": "#7ee8c0", "showSpinner": false, "androidScaleType": "CENTER_INSIDE" },
+    "StatusBar": { "style": "LIGHT", "overlaysWebView": false, "backgroundColor": "#ebeef7" },
+    "FirebaseMessaging": { "presentationOptions": ["badge", "sound", "alert"] }
+  }
+}

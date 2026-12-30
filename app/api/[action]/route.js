@@ -8,7 +8,7 @@ import {
   journaliser, suivi, enEssai, ESSAI_JOURS, changerFinAbonnement
 } from '../../../lib/server';
 import { creerFacture, appliquerPaiement, suivreFondeka, lirePaiementFondeka } from '../../../lib/paiement';
-import { alerteActive, envoyerAlerte, alerteNouveauCompte } from '../../../lib/alerte';
+import { alerteActive, envoyerAlerte, alerteNouveauCompte, alerteSuppressionCompte } from '../../../lib/alerte';
 import { fondekaActif, fondekaEnvironnement, METHODES, telFondeka, devis, encaisser, messageErreur, STATUTS, TERMINAUX } from '../../../lib/fondeka';
 
 export const dynamic = 'force-dynamic';
@@ -164,6 +164,46 @@ const actions = {
   },
   async logout() { cookies().delete(COOKIE); return {}; },
 
+  // ---------- App des stores : alertes sur le téléphone ----------
+  async push_inscrire(sb, b) {
+    const { u, e } = await session(sb);
+    const token = txt(b.token, 4096);
+    if (token.length < 20) throw new Erreur('Jeton de notification invalide.');
+    const plateforme = ['android', 'ios'].includes(b.plateforme) ? b.plateforme : 'android';
+    const { error } = await sb.from('appareils_push').upsert({ token, plateforme, utilisateur_id: u.id, entreprise_id: e.id, vu_le: new Date().toISOString() }, { onConflict: 'token' });
+    if (error) throw erreurBase(error);
+    return {};
+  },
+  async push_oublier(sb, b) {
+    const { u } = await session(sb);
+    await sb.from('appareils_push').delete().eq('token', txt(b.token, 4096)).eq('utilisateur_id', u.id);
+    return {};
+  },
+
+  // ---------- Supprimer mon compte (exigé par Apple et Google) ----------
+  // Responsable : tout le compte de l'entreprise est coupé tout de suite, et Mike est prévenu pour effacer les données.
+  // Vendeur : seul son accès est supprimé.
+  async compte_supprimer(sb, b) {
+    const { u, e } = await session(sb);
+    const { data: moi } = await sb.from('utilisateurs').select('pin_hash').eq('id', u.id).single();
+    if (!moi || !checkPin(b.pin, moi.pin_hash)) throw new Erreur('Code PIN incorrect.');
+    const tout = u.role === 'patron';
+    if (tout) {
+      const { error } = await sb.from('entreprises').update({ abonnement_actif: false, suppression_demandee_le: new Date().toISOString() }).eq('id', e.id);
+      if (error && /suppression_demandee_le/.test(error.message)) await sb.from('entreprises').update({ abonnement_actif: false }).eq('id', e.id);
+      else if (error) throw erreurBase(error);
+      await sb.from('utilisateurs').update({ actif: false }).eq('entreprise_id', e.id);
+      await sb.from('appareils_push').delete().eq('entreprise_id', e.id);
+    } else {
+      await sb.from('utilisateurs').update({ actif: false }).eq('id', u.id);
+      await sb.from('appareils_push').delete().eq('utilisateur_id', u.id);
+    }
+    await journaliser(e.id, 'suppression_compte', { tout }, u.id, sb);
+    await alerteSuppressionCompte({ nom: e.nom, code: e.code, responsable: u.nom, tout }).catch(() => {});
+    cookies().delete(COOKIE);
+    return { tout };
+  },
+
   async me(sb) {
     const { u, e } = await session(sb);
     // Suivi des essais : « app ouverte », une seule fois par utilisateur et par jour
@@ -224,14 +264,19 @@ const actions = {
     const row = { nom: txt(b.nom, 120), categorie: txt(b.categorie, 60) || null, unite: txt(b.unite, 30) || 'pièce',
       prix_vente: num(b.prix_vente) ?? 0, prix_achat: num(b.prix_achat), seuil_alerte: Math.max(0, Math.round(num(b.seuil_alerte) ?? 5)) };
     if (!row.nom) throw new Erreur('Donnez un nom à l\'article.');
-    if (b.id) {
-      const { error } = await sb.from('articles').update(row).eq('id', b.id).eq('entreprise_id', e.id);
-      if (error) throw new Erreur(error.message);
-      return { id: b.id };
+    // Code-barres (facultatif) : unique dans l'entreprise
+    if (b.code_barre !== undefined) row.code_barre = String(b.code_barre ?? '').replace(/\s+/g, '').slice(0, 64) || null;
+    const ecrire = r => b.id ? sb.from('articles').update(r).eq('id', b.id).eq('entreprise_id', e.id).select('id').single()
+      : sb.from('articles').insert({ ...r, entreprise_id: e.id }).select('id').single();
+    let { data, error } = await ecrire(row);
+    if (error && /code_barre/.test(error.message) && error.code !== '23505') {
+      // Base pas encore à jour : on enregistre sans le code-barres plutôt que de bloquer l'article
+      if (row.code_barre) throw new Erreur('Mise à jour de la base nécessaire pour les codes-barres : contactez My automation.', 409);
+      delete row.code_barre; ({ data, error } = await ecrire(row));
     }
-    const { data, error } = await sb.from('articles').insert({ ...row, entreprise_id: e.id }).select('id').single();
+    if (error?.code === '23505') throw new Erreur('Ce code-barres est déjà utilisé par un autre article.');
     if (error) throw new Erreur(error.message);
-    return { id: data.id };
+    return { id: data?.id || b.id };
   },
   async article_delete(sb, b) {
     const { u, e } = await session(sb); patron(u);

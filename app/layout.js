@@ -22,8 +22,12 @@ export const viewport = { themeColor: '#eceef2', width: 'device-width', initialS
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="fr">
+    <html lang="fr" suppressHydrationWarning>
       <body>
+        {/* Écran d'ouverture : la mascotte sur le fond menthe de l'icône, puis elle grandit et laisse voir Hermes.
+            Une seule fois par ouverture de l'app (pas à chaque page). */}
+        <div id="ouverture" aria-hidden="true"><img src="/logo-512.png" alt="" width="170" height="170" /></div>
+        <script dangerouslySetInnerHTML={{ __html: "try{var d=document.documentElement;if(sessionStorage.getItem('ma_ouv')||matchMedia('(prefers-reduced-motion: reduce)').matches)d.classList.add('sans-ouverture');else sessionStorage.setItem('ma_ouv','1')}catch(e){document.documentElement.classList.add('sans-ouverture')}" }} />
         {children}
         <script dangerouslySetInnerHTML={{ __html: "if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js'))}" }} />
       </body>

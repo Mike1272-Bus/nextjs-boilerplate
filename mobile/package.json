@@ -1,0 +1,26 @@
+{
+  "name": "hermes-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Coque Android et iPhone de Hermes (Google Play, App Store). Elle ouvre https://app.myautomation.com.de et ajoute les fonctions du téléphone.",
+  "scripts": {
+    "sync": "cap sync",
+    "icones": "capacitor-assets generate --iconBackgroundColor '#7ee8c0' --splashBackgroundColor '#7ee8c0' --splashBackgroundColorDark '#7ee8c0'"
+  },
+  "dependencies": {
+    "@capacitor-firebase/messaging": "9.0.0",
+    "@capacitor-mlkit/barcode-scanning": "9.0.0",
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/ios": "9.2.1",
+    "@capacitor/splash-screen": "9.0.3",
+    "@capacitor/status-bar": "9.0.4",
+    "@capgo/capacitor-native-biometric": "9.0.3",
+    "firebase": "^13.4.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "4.0.0",
+    "@capacitor/cli": "9.2.1"
+  }
+}

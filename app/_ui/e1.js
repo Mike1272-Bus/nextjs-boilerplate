@@ -3,6 +3,8 @@ import { useEffect, useState, useCallback } from 'react';
 import { api, money, Bar, useArticles, ChoixBoutique, boutiqueDefaut, Cherche, Vide, unite } from './base';
 import { Feuille, Compteur, Barres, AireSemaine, m } from './anim';
 import { Icone, Icone3D } from './icones';
+import { BoutonScan } from './scanner';
+import { useIOSNatif } from './natif';
 import { garderVente, erreurReseau, garderTableau, tableauGarde } from './horsligne';
 import { Boutique, Caisse, Cartons, Annonce } from './illus';
 import { CaisseBandeau } from './supervision';
@@ -11,6 +13,7 @@ import { useBureau } from './bureau';
 
 // Écran d'entrée : « Se connecter » ou « Créer mon compte » (essai gratuit de 7 jours, sans validation de My automation)
 function Login({ onOk }) {
+  const ios = useIOSNatif(); // App Store : pas de prix dans l'app (règle Apple)
   const [mode, setMode] = useState('connexion');
   const [f, setF] = useState({ code: '', nom: '', pin: '' });
   const [n, setN] = useState({ entreprise: '', responsable: '', whatsapp: '', pin: '', pin2: '', accord_whatsapp: false, site: '' });
@@ -107,7 +110,7 @@ function Login({ onOk }) {
             <label className="coche"><input type="checkbox" checked={n.accord_whatsapp} onChange={e => setN({ ...n, accord_whatsapp: e.target.checked })} />J'accepte de recevoir mes rapports et alertes Hermes sur WhatsApp.</label>
             {erreur}
             <div style={{ height: 16 }} /><button className="btn" disabled={busy}>{busy ? 'Création…' : 'Créer mon compte gratuit'}</button>
-            <div className="offre tel-seul"><Icone n="ok" t={20} /><div><b>7 jours gratuits, sans payer</b>Ensuite 10 $ par mois si l'application vous plaît.</div></div>
+            <div className="offre tel-seul"><Icone n="ok" t={20} /><div><b>7 jours gratuits, sans payer</b>{ios ? 'Essayez Hermes avec toute votre équipe.' : 'Ensuite 10 $ par mois si l\'application vous plaît.'}</div></div>
           </div>
           <p className="aide">Déjà un compte ? <a href="/" onClick={e => { e.preventDefault(); changer('connexion'); }}>Se connecter</a></p>
         </form>
@@ -151,6 +154,7 @@ function raccourcis(me) {
 }
 
 function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger, file }) {
+  const ios = useIOSNatif();
   const [profil, setProfil] = useState(false);
   const p = me.user.role === 'patron', md = me.entreprise.modules || [], d = me.entreprise.devise;
   const [t, setT] = useState(null);
@@ -200,8 +204,8 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger, 
       <CaisseBandeau sup={sup} ouvrir={ouvrirControle} />
       {bandeau && <div className="card" style={{ background: reste <= 2 ? 'var(--orange-f)' : 'var(--citron-f)', boxShadow: 'none' }}>
         <b style={{ display: 'block', color: reste <= 2 ? 'var(--orange)' : 'var(--citron-t)' }}>{me.entreprise.essai ? 'Essai gratuit' : 'Abonnement'} : {reste > 1 ? `encore ${reste} jours` : reste === 1 ? 'dernier jour demain' : 'dernier jour aujourd\'hui'} (jusqu'au {finFr})</b>
-        <span className="muted">Ensuite : {me.entreprise.montant_mensuel} $ par mois pour garder l'application active. Vos données restent en sécurité.</span>
-        {p && reste <= 3 && <a className="btn petit" style={{ marginTop: 10 }} href={`https://wa.me/243831710181?text=${encodeURIComponent(`Bonjour Mike, je veux continuer My automation pour ${me.entreprise.nom} (${me.entreprise.montant_mensuel} $ par mois).`)}`} target="_blank" rel="noreferrer">Continuer : payer sur WhatsApp</a>}
+        <span className="muted">{ios ? 'Vos données restent en sécurité.' : `Ensuite : ${me.entreprise.montant_mensuel} $ par mois pour garder l'application active. Vos données restent en sécurité.`}</span>
+        {p && reste <= 3 && !ios && <a className="btn petit" style={{ marginTop: 10 }} href={`https://wa.me/243831710181?text=${encodeURIComponent(`Bonjour Mike, je veux continuer My automation pour ${me.entreprise.nom} (${me.entreprise.montant_mensuel} $ par mois).`)}`} target="_blank" rel="noreferrer">Continuer : payer sur WhatsApp</a>}
       </div>}
       {t && <section className="perf" aria-label="Performance">
         <Anneau v={evol} />
@@ -224,7 +228,7 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger, 
       <div className="raccourcis-bloc"><div className="titre-section"><h2>Raccourcis</h2></div>
       <div className="liste">{raccourcis(me).map(([id, ic, ti, s, ton]) => <Raccourci key={id} ic={ic} titre={ti} s={s} ton={ton} onClick={() => ouvrir(id)} />)}</div></div>
     </div>
-    <FeuilleProfil me={me} ouvert={profil} fermer={() => setProfil(false)} notif={notif} recharger={recharger} />
+    <FeuilleProfil me={me} ouvert={profil} fermer={() => setProfil(false)} notif={notif} recharger={recharger} onSupprime={onLogout} />
   </div>);
 }
 
@@ -308,7 +312,16 @@ function Mouvement({ me, notif, retour, type, sup, ouvrirControle, file }) {
       notif(e.message, 1); load();
     } finally { setBusy(false); }
   };
-  const vis = (articles || []).filter(a => (a.nom + ' ' + (a.categorie || '')).toLowerCase().includes(q.toLowerCase()));
+  // Scan d'un code-barres : l'article qui porte ce code s'ajoute au panier
+  const parCode = code => {
+    const a = (articles || []).find(x => x.code_barre && x.code_barre === code);
+    if (!a) return { ok: false, titre: 'Aucun article avec ce code', texte: me.user.role === 'patron' ? 'Ajoutez ce code à l\'article dans « Mes articles ».' : 'Demandez au responsable d\'ajouter ce code à l\'article.' };
+    const n = (panier[a.id] || 0) + 1;
+    if (vente && n > stockDe(a)) return { ok: false, titre: a.nom, texte: `Il n'y a que ${stockDe(a)} en stock.` };
+    fixer(a, n);
+    return { ok: true, titre: n > 1 ? `${a.nom} (${n})` : a.nom, texte: vente ? `${money(a.prix_vente, d)} · il en reste ${stockDe(a) - n} en stock` : `Stock actuel ${stockDe(a)}` };
+  };
+  const vis = (articles || []).filter(a => (a.nom + ' ' + (a.categorie || '') + ' ' + (a.code_barre || '')).toLowerCase().includes(q.toLowerCase()));
   return (<>
     <Bar titre={vente ? 'Nouvelle vente' : 'Réception'} retour={retour} />
     <div className="page" style={{ paddingBottom: lignes.length ? 190 : undefined }}>
@@ -316,7 +329,8 @@ function Mouvement({ me, notif, retour, type, sup, ouvrirControle, file }) {
       {vente && <CaisseBandeau sup={sup} ouvrir={ouvrirControle} />}
       <ChoixBoutique me={me} value={bq} onChange={changerBoutique} />
       <p className="muted">Touchez chaque article pour l'ajouter{vente ? ' : le total se calcule tout seul' : ''}.</p>
-      <Cherche value={q} onChange={setQ} placeholder="Chercher un article" />
+      <div className="ligne-cherche"><Cherche value={q} onChange={setQ} placeholder="Chercher un article" />
+        <BoutonScan continu titre={vente ? 'Scanner un article' : 'Scanner un article reçu'} onCode={parCode} notif={notif} /></div>
       {articles === null ? <div className="squelette" style={{ height: 260 }} aria-busy="true" /> : !vis.length ?
         <div className="card"><Vide Illus={Cartons} titre={q ? 'Aucun article trouvé' : 'Aucun article pour le moment'}>{q ? 'Essayez un autre mot.' : me.user.role === 'patron' ? 'Ajoutez vos articles dans « Mes articles ».' : 'Demandez au responsable d\'ajouter les articles.'}</Vide></div> :
         <div className="liste">{vis.map(a => { const s = stockDe(a), n = panier[a.id] || 0; return (

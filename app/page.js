@@ -14,9 +14,12 @@ import { LogoBoutique } from './_ui/profil';
 import { Icone3D } from './_ui/icones';
 import { useBureau } from './_ui/bureau';
 import { garderMe, meGarde, oublierCopies, useVentesAttente, garderArticles } from './_ui/horsligne';
+import { VerrouEmpreinte } from './_ui/verrou';
+import { oublierNotifications, useIOSNatif } from './_ui/natif';
 export default function App() {
   const [me, setMe] = useState(null);
   const [etat, setEtat] = useState('chargement');
+  const ios = useIOSNatif(); // App Store : pas de paiement dans l'app (règle Apple)
   const [aPayer, setAPayer] = useState(null); // abonnement terminé : facture à payer pour rentrer
   const [vue, setVue] = useState('accueil');
   const [toast, setToast] = useState(null);
@@ -67,19 +70,20 @@ export default function App() {
   }, []);
   useEffect(() => { charger(); }, [charger]);
   useEffect(() => { const f = () => charger(); window.addEventListener('online', f); return () => window.removeEventListener('online', f); }, [charger]);
-  const deconnecter = useCallback(async () => { await api('logout'); oublierCopies(); setEtat('login'); }, []);
+  const deconnecter = useCallback(async () => { await oublierNotifications(api); await api('logout').catch(() => {}); oublierCopies(); setEtat('login'); }, []);
   const file = useVentesAttente(etat === 'ok' ? me : null, api, notif);
 
   if (etat === 'chargement') return <div className="app"><div className="page" style={{ paddingTop: 70 }} aria-busy="true"><div className="squelette" style={{ height: 210 }} /><div className="kpis"><div className="squelette" style={{ height: 76 }} /><div className="squelette" style={{ height: 76 }} /></div><div className="squelette" style={{ height: 76 }} /></div></div>;
   if (etat === 'nodb') return <div className="login"><div className="haut"><div className="marque"><div className="logo img"><img src="/logo-hermes.png" alt="" /></div>Hermes</div><h1>Presque prêt</h1><p>L'application est installée, mais la base de données n'est pas encore connectée. My automation s'en occupe.</p></div></div>;
-  if (etat === 'suspendu' && aPayer) return <AbonnementTermine factureId={aPayer.id} montant={aPayer.montant} nomBoutique={aPayer.nom} onPaye={charger}
+  if (etat === 'suspendu' && aPayer && !ios) return <AbonnementTermine factureId={aPayer.id} montant={aPayer.montant} nomBoutique={aPayer.nom} onPaye={charger}
     onChangerCompte={async () => { await api('logout').catch(() => {}); setAPayer(null); setEtat('login'); }} />;
   if (etat === 'suspendu') return <div className="login"><div className="haut"><div className="marque"><div className="logo img"><img src="/logo-hermes.png" alt="" /></div>Hermes</div>
-    {aPayer ? <><h1>Abonnement terminé</h1><p>Payez votre abonnement par Mobile Money pour retrouver votre application. Vos données sont conservées.</p></>
+    {aPayer && ios ? <><h1>Abonnement terminé</h1><p>Vos données sont conservées. Pour retrouver votre application, contactez My automation.</p></>
+      : aPayer ? <><h1>Abonnement terminé</h1><p>Payez votre abonnement par Mobile Money pour retrouver votre application. Vos données sont conservées.</p></>
       : <><h1>Abonnement en pause</h1><p>Vos données sont conservées. Contactez My automation pour réactiver votre accès.</p></>}</div>
     <div className="corps"><div className="card" style={{ paddingTop: 18 }}><div className="empty" style={{ padding: 6 }}><Pause /></div>
-    {aPayer && <><a className="btn" href={`/payer/${aPayer.id}`}>Payer mon abonnement{aPayer.montant ? ` (${aPayer.montant} $)` : ''}</a><div style={{ height: 10 }} /></>}
-    <a className={aPayer ? 'btn sec' : 'btn'} href="https://wa.me/243831710181">Contacter My automation</a><div style={{ height: 10 }} />
+    {aPayer && !ios && <><a className="btn" href={`/payer/${aPayer.id}`}>Payer mon abonnement{aPayer.montant ? ` (${aPayer.montant} $)` : ''}</a><div style={{ height: 10 }} /></>}
+    {!ios && <><a className={aPayer ? 'btn sec' : 'btn'} href="https://wa.me/243831710181">Contacter My automation</a><div style={{ height: 10 }} /></>}
     <button className="btn sec" onClick={async () => { await api('logout').catch(() => {}); setEtat('login'); }}>Changer de compte</button></div></div></div>;
   if (etat === 'login') return <Login onOk={charger} />;
 
@@ -90,6 +94,7 @@ export default function App() {
   return (
     <Animations><div className={'app' + (vue === 'accueil' ? ' sur-accueil' : '')}>
       <MenuLateral me={me} vue={vue} ouvrir={v => v === vue ? null : v === 'accueil' ? retour() : ouvrir(v)} onLogout={() => deconnecter().catch(e => notif(e.message, 1))} />
+      <VerrouEmpreinte me={me} onPin={() => deconnecter().catch(e => notif(e.message, 1))} />
       <Ecran id={vue} sens={vue === 'accueil' ? -1 : 1}>
         {vue === 'accueil' ? <Accueil {...P} ouvrir={ouvrir} onLogout={() => deconnecter().catch(e => notif(e.message, 1))} /> : ecrans[vue]}
       </Ecran>

@@ -3,6 +3,7 @@ import { db, construireRapport, texteRapport, envoyerWhatsApp, notifierN8n, abon
 import { creerFacture, lienFacture, suivreFondeka } from '../../../lib/paiement';
 import { fondekaActif } from '../../../lib/fondeka';
 import { envoyerAlerte } from '../../../lib/alerte';
+import { pushActif } from '../../../lib/push';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,7 +37,7 @@ export async function GET(req) {
         await envoyerWhatsApp(e.whatsapp_patron, t, { entreprise_id: e.id, sujet: essai ? `rappel_essai_j${jours}` : `rappel_abonnement_j${jours}` });
       }
     }
-    if (!e.whatsapp_patron || !(e.modules || []).includes('stock')) continue;
+    if (!(e.modules || []).includes('stock') || (!e.whatsapp_patron && !pushActif())) continue;
     const periodes = [];
     if (e.rapport === 'soir' || e.rapport === 'les_deux') periodes.push('jour');
     if ((e.rapport === 'semaine' || e.rapport === 'les_deux') && samedi) periodes.push('semaine');
