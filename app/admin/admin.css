@@ -194,3 +194,5 @@
   .a-col>.a-carte:last-child>.barres-h{flex:1;min-height:150px;height:auto!important}
 }
 @media (min-width:1024px){.a-panneau .barres-h{flex:1;min-height:130px;height:auto!important}}
+/* Paiements à confirmer : Confirmer (menthe) / Refuser */
+.a-btns{display:flex;gap:6px;flex:none}.a-pill.rouge{background:#fff;color:#c22a2f;border:1.5px solid #f1d4d5}

@@ -26,6 +26,8 @@ function Tuile({ id, actif, onClick }) {
 }
 
 const WhatsApp = () => <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 21l1.65 -3.8a9 9 0 1 1 3.4 2.9l-5.05 .9" /><path d="M9 10a.5 .5 0 0 0 1 0v-1a.5 .5 0 0 0 -1 0v1a5 5 0 0 0 5 5h1a.5 .5 0 0 0 0 -1h-1a.5 .5 0 0 0 0 1" /></svg>;
+const Carte = () => <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 8a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3z" /><path d="M3 10h18M7 15h.01M11 15h2" /></svg>;
+const Horloge = () => <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 8v4l3 3" /><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5" /></svg>;
 const Tel = () => <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5l1.5 -2.5l5 2v4a2 2 0 0 1 -2 2a16 16 0 0 1 -15 -15a2 2 0 0 1 2 -2" /></svg>;
 const dateFr = d => { if (!d) return ''; const x = new Date(d + 'T12:00:00Z'); return isNaN(x) ? '' : x.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).replace('.', ''); };
 // Message clair quand le réseau refuse sans donner de raison
@@ -41,13 +43,18 @@ export default function AbonnementTermine({ factureId, montant, nomBoutique, fin
   const [envoi, setEnvoi] = useState(false);
   const [tours, setTours] = useState(0);
   const reseaux = useRef(null);
+  const [lien, setLien] = useState(false);     // paiement par le lien Fondeka : formulaire « J'ai payé »
+  const [ref, setRef] = useState('');
+  const [signale, setSignale] = useState(false);
 
   const lire = async () => {
     const j = await post('facture_lire', { id: factureId });
     if (!j.ok) return setMsg(j.erreur || 'Facture introuvable.');
     setD(j);
     if (j.facture.statut === 'payee') return onPaye();
-    if (j.paiement && EN_COURS.includes(j.paiement.statut)) { setPay(j.paiement); setOp(j.paiement.methode); }
+    setSignale(j.facture.statut === 'declaree');
+    if (j.facture.statut === 'en_attente' && j.facture.operateur === 'refuse') { setLien(true); setRef(j.facture.transaction || ''); }
+    if (j.paiement && EN_COURS.includes(j.paiement.statut) && j.facture.statut !== 'declaree') { setPay(j.paiement); setOp(j.paiement.methode); }
   };
   useEffect(() => { lire(); }, []); // eslint-disable-line
 
@@ -74,6 +81,25 @@ export default function AbonnementTermine({ factureId, montant, nomBoutique, fin
     }, tours < 75 ? 4000 : 15000);
     return () => clearTimeout(t);
   }, [pay, tours]); // eslint-disable-line
+
+  // Paiement signalé : on regarde toutes les 20 s si My automation a confirmé (Hermes se rouvre) ou refusé
+  useEffect(() => {
+    if (!signale) return;
+    const t = setInterval(lire, 20000);
+    return () => clearInterval(t);
+  }, [signale]); // eslint-disable-line
+
+  const ouvrirLien = () => { window.open(d.carte, '_blank', 'noopener'); setLien(true); setMsg(''); };
+  const declarer = async () => {
+    const r = ref.trim();
+    if (!/^[A-Za-z0-9-]{4,40}$/.test(r)) return setMsg('Tapez la référence de la transaction. Elle commence souvent par TX.');
+    setMsg(''); setEnvoi(true);
+    const j = await post('facture_declarer', { id: factureId, operateur: 'fondeka_lien', transaction: r });
+    setEnvoi(false);
+    if (!j.ok) return setMsg(j.erreur);
+    if (j.statut === 'payee') return onPaye();
+    setSignale(true); setD(x => x && ({ ...x, facture: { ...x.facture, statut: 'declaree', operateur: 'fondeka_lien', transaction: r } }));
+  };
 
   const payer = async () => {
     if (!op) { setMsg('Choisissez votre réseau.'); return reseaux.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
@@ -115,10 +141,25 @@ export default function AbonnementTermine({ factureId, montant, nomBoutique, fin
     </header>
 
     <section className="at-carte" ref={reseaux}>
-      {d && !d.fondeka ? <>
+      {signale ? <>
+        <h2>Paiement signalé</h2>
+        <div className="at-attente"><span className="at-rond at-horloge"><Horloge /></span>
+          <p>My automation vérifie votre paiement{d?.facture?.transaction ? <> (référence <b>{d.facture.transaction}</b>)</> : ''}. Hermes se rouvre tout seul dès la confirmation. Vous pouvez fermer l'écran en attendant.</p></div>
+        <div className="at-points"><i /><i /><i /></div>
+      </> : lien && d?.carte ? <>
+        <h2>Vous avez payé par le lien ?<button type="button" onClick={() => { setLien(false); setMsg(''); }}>Retour</button></h2>
+        {d.facture?.operateur === 'refuse' && <p className="at-err">Paiement non trouvé avec la référence {d.facture.transaction || 'donnée'}. Vérifiez la référence, ou contactez My automation.</p>}
+        <label className="at-champ"><span>Référence de la transaction</span>
+          <div><input value={ref} onChange={e => setRef(e.target.value.toUpperCase())} autoCapitalize="characters" autoComplete="off" placeholder="TX281245042079" /></div></label>
+        <p className="at-astuce">Elle est dans le SMS ou dans l'app Fondeka, elle commence souvent par TX.</p>
+        <button type="button" className="at-payer" onClick={declarer} disabled={envoi}>{envoi ? 'Envoi…' : 'J\'ai payé'}</button>
+        <button type="button" className="at-lien" onClick={ouvrirLien}>Pas encore payé ? Ouvrir le lien</button>
+      </> : d && !d.fondeka ? <>
         <h2>Payer votre abonnement</h2>
-        <p className="at-info">Le paiement par Mobile Money n'est pas encore ouvert ici. Ouvrez votre facture pour voir les autres façons de payer.</p>
-        <a className="at-payer" href={`/payer/${factureId}`}><Portefeuille />Ouvrir ma facture</a>
+        {d.carte ? <><p className="at-info">Payez par le lien Fondeka, puis revenez ici pour dire que vous avez payé.</p>
+          <button type="button" className="at-payer" onClick={ouvrirLien}><Carte />Payer par lien Fondeka</button></>
+          : <><p className="at-info">Le paiement par Mobile Money n'est pas encore ouvert ici. Ouvrez votre facture pour voir les autres façons de payer.</p>
+          <a className="at-payer" href={`/payer/${factureId}`}><Portefeuille />Ouvrir ma facture</a></>}
       </> : attend ? <>
         <h2>Validez sur votre téléphone</h2>
         <div className="at-attente"><span className="at-rond"><img src={`/operateurs/${pay.methode}.png`} alt="" /></span>
@@ -129,20 +170,22 @@ export default function AbonnementTermine({ factureId, montant, nomBoutique, fin
         <div className="at-grille">{OPS.map(([id]) => <Tuile key={id} id={id} actif={op === id} onClick={() => choisir(id)} />)}</div>
         <label className="at-champ"><span>Numéro {op ? NOM[op] : 'Mobile Money'}</span>
           <div><em>+243</em><input value={tel} onChange={e => setTel(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="81 234 5678" /><Tel /></div></label>
+        {d?.carte && <><div className="at-ou"><span>ou</span></div>
+          <button type="button" className="at-par-lien" onClick={ouvrirLien}><Carte />Payer par lien Fondeka</button></>}
       </>}
     </section>
 
-    {!attend && d?.fondeka !== false && <section className="at-carte at-recap">
+    {!attend && !lien && !signale && d?.fondeka !== false && <section className="at-carte at-recap">
       <div><span>Abonnement Hermes · 1 mois</span><b>{usd(base)} $</b></div>
       <div><span>Frais Mobile Money</span><b>{frais !== null ? `${usd(frais)} $` : op && telOk(tel) ? '…' : 'avec votre numéro'}</b></div>
       <div className="at-total"><span>Total</span><b>{usd(total ?? base)} $</b></div>
     </section>}
 
     <div className="at-bas">
-      {echec && !msg && <p className="at-err">{raison(pay, NOM[pay.methode])}</p>}
+      {echec && !msg && !lien && !signale && <p className="at-err">{raison(pay, NOM[pay.methode])}</p>}
       {msg && <p className="at-err">{msg}</p>}
-      {!attend && d?.fondeka !== false && <button type="button" className="at-payer" onClick={payer} disabled={envoi}><Portefeuille />{envoi ? 'Envoi…' : `Payer ${usd(total ?? base)} $`}</button>}
-      {!attend && op && <p className="at-aide">Une demande arrive sur votre téléphone : tapez votre code {NOM[op]} pour valider. Hermes se rouvre tout seul.</p>}
+      {!attend && !lien && !signale && d?.fondeka !== false && <button type="button" className="at-payer" onClick={payer} disabled={envoi}><Portefeuille />{envoi ? 'Envoi…' : `Payer ${usd(total ?? base)} $`}</button>}
+      {!attend && !lien && !signale && op && <p className="at-aide">Une demande arrive sur votre téléphone : tapez votre code {NOM[op]} pour valider. Hermes se rouvre tout seul.</p>}
       <div className="at-liens">
         <a href="https://wa.me/243831710181">Contacter My automation</a>
         <button type="button" onClick={onChangerCompte}>Changer de compte</button>
