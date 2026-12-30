@@ -1,0 +1,85 @@
+# Fabrication de l'app Hermes pour Google Play et l'App Store, sur les ordinateurs de Codemagic (pas besoin de Mac).
+# Le dossier mobile/ contient la coque : elle ouvre https://app.myautomation.com.de et ajoute la caméra,
+# les alertes et l'empreinte. Les réglages à faire une seule fois dans Codemagic sont expliqués dans mobile/LISEZMOI.md.
+workflows:
+  hermes-android:
+    name: Hermes Android (Google Play)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      node: 24
+      java: 21
+      android_signing:
+        - hermes_cle_android            # clé de signature créée dans Codemagic (une seule fois)
+      groups:
+        - firebase                      # GOOGLE_SERVICES_JSON (contenu du fichier, encodé en base64)
+        - google_play                   # GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+      vars:
+        PACKAGE_NAME: de.com.myautomation.hermes
+    scripts:
+      - name: Installer la coque
+        working_directory: mobile
+        script: npm ci
+      - name: Fichier Firebase (alertes)
+        working_directory: mobile
+        script: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then echo "$GOOGLE_SERVICES_JSON" | base64 --decode > android/app/google-services.json; fi
+      - name: Préparer Android
+        working_directory: mobile
+        script: npx cap sync android
+      - name: Numéro de version
+        working_directory: mobile/android
+        script: |
+          N=$(($(google-play get-latest-build-number --package-name "$PACKAGE_NAME" --tracks internal 2>/dev/null || echo 0) + 1))
+          sed -i '' "s/versionCode [0-9]*/versionCode $N/" app/build.gradle
+      - name: Fabriquer l'app (AAB)
+        working_directory: mobile/android
+        script: ./gradlew bundleRelease
+    artifacts:
+      - mobile/android/app/build/outputs/**/*.aab
+    publishing:
+      google_play:
+        credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+        track: internal                 # test interne d'abord (les 12 testeurs), jamais en public d'office
+        submit_as_draft: true
+
+  hermes-ios:
+    name: Hermes iPhone (App Store)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: Hermes App Store   # clé App Store Connect ajoutée dans Codemagic (une seule fois)
+    environment:
+      node: 24
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: de.com.myautomation.hermes
+      groups:
+        - firebase                      # GOOGLE_SERVICE_INFO_PLIST (contenu du fichier, encodé en base64)
+    scripts:
+      - name: Installer la coque
+        working_directory: mobile
+        script: npm ci
+      - name: Fichier Firebase (alertes)
+        working_directory: mobile
+        script: |
+          if [ -n "$GOOGLE_SERVICE_INFO_PLIST" ]; then echo "$GOOGLE_SERVICE_INFO_PLIST" | base64 --decode > ios/App/App/GoogleService-Info.plist; fi
+      - name: Préparer iPhone
+        working_directory: mobile
+        script: npx cap sync ios
+      - name: Signature
+        script: xcode-project use-profiles
+      - name: Numéro de version
+        working_directory: mobile/ios/App
+        script: |
+          N=$(($(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0) + 1))
+          agvtool new-version -all $N
+      - name: Fabriquer l'app (IPA)
+        script: xcode-project build-ipa --project "mobile/ios/App/App.xcodeproj" --scheme "App"
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true      # TestFlight d'abord ; l'envoi à Apple pour publication se fait à la main

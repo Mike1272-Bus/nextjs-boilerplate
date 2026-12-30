@@ -8,7 +8,7 @@ import {
   journaliser, suivi, enEssai, ESSAI_JOURS, changerFinAbonnement
 } from '../../../lib/server';
 import { creerFacture, appliquerPaiement, suivreFondeka, lirePaiementFondeka } from '../../../lib/paiement';
-import { alerteActive, envoyerAlerte, alerteNouveauCompte, alertePaiementDeclare } from '../../../lib/alerte';
+import { alerteActive, envoyerAlerte, alerteNouveauCompte, alerteSuppressionCompte, alertePaiementDeclare } from '../../../lib/alerte';
 import { fondekaActif, fondekaEnvironnement, METHODES, telFondeka, devis, encaisser, messageErreur, STATUTS, TERMINAUX } from '../../../lib/fondeka';
 
 export const dynamic = 'force-dynamic';
@@ -167,6 +167,46 @@ const actions = {
   },
   async logout() { cookies().delete(COOKIE); return {}; },
 
+  // ---------- App des stores : alertes sur le téléphone ----------
+  async push_inscrire(sb, b) {
+    const { u, e } = await session(sb);
+    const token = txt(b.token, 4096);
+    if (token.length < 20) throw new Erreur('Jeton de notification invalide.');
+    const plateforme = ['android', 'ios'].includes(b.plateforme) ? b.plateforme : 'android';
+    const { error } = await sb.from('appareils_push').upsert({ token, plateforme, utilisateur_id: u.id, entreprise_id: e.id, vu_le: new Date().toISOString() }, { onConflict: 'token' });
+    if (error) throw erreurBase(error);
+    return {};
+  },
+  async push_oublier(sb, b) {
+    const { u } = await session(sb);
+    await sb.from('appareils_push').delete().eq('token', txt(b.token, 4096)).eq('utilisateur_id', u.id);
+    return {};
+  },
+
+  // ---------- Supprimer mon compte (exigé par Apple et Google) ----------
+  // Responsable : tout le compte de l'entreprise est coupé tout de suite, et Mike est prévenu pour effacer les données.
+  // Vendeur : seul son accès est supprimé.
+  async compte_supprimer(sb, b) {
+    const { u, e } = await session(sb);
+    const { data: moi } = await sb.from('utilisateurs').select('pin_hash').eq('id', u.id).single();
+    if (!moi || !checkPin(b.pin, moi.pin_hash)) throw new Erreur('Code PIN incorrect.');
+    const tout = u.role === 'patron';
+    if (tout) {
+      const { error } = await sb.from('entreprises').update({ abonnement_actif: false, suppression_demandee_le: new Date().toISOString() }).eq('id', e.id);
+      if (error && /suppression_demandee_le/.test(error.message)) await sb.from('entreprises').update({ abonnement_actif: false }).eq('id', e.id);
+      else if (error) throw erreurBase(error);
+      await sb.from('utilisateurs').update({ actif: false }).eq('entreprise_id', e.id);
+      await sb.from('appareils_push').delete().eq('entreprise_id', e.id);
+    } else {
+      await sb.from('utilisateurs').update({ actif: false }).eq('id', u.id);
+      await sb.from('appareils_push').delete().eq('utilisateur_id', u.id);
+    }
+    await journaliser(e.id, 'suppression_compte', { tout }, u.id, sb);
+    await alerteSuppressionCompte({ nom: e.nom, code: e.code, responsable: u.nom, tout }).catch(() => {});
+    cookies().delete(COOKIE);
+    return { tout };
+  },
+
   async me(sb) {
     const { u, e } = await session(sb);
     // Suivi des essais : « app ouverte », une seule fois par utilisateur et par jour
@@ -229,14 +269,19 @@ const actions = {
     if (!row.nom) throw new Erreur('Donnez un nom à l\'article.');
     // Photo facultative : envoyée seulement si elle change (null = retirer)
     if (b.photo !== undefined) row.photo = b.photo ? imageValide(b.photo) : null;
-    if (b.id) {
-      const { error } = await sb.from('articles').update(row).eq('id', b.id).eq('entreprise_id', e.id);
-      if (error) throw ('photo' in row ? colonneManquante(error) : new Erreur(error.message));
-      return { id: b.id };
+    // Code-barres (facultatif) : unique dans l'entreprise
+    if (b.code_barre !== undefined) row.code_barre = String(b.code_barre ?? '').replace(/\s+/g, '').slice(0, 64) || null;
+    const ecrire = r => b.id ? sb.from('articles').update(r).eq('id', b.id).eq('entreprise_id', e.id).select('id').single()
+      : sb.from('articles').insert({ ...r, entreprise_id: e.id }).select('id').single();
+    let { data, error } = await ecrire(row);
+    if (error && /code_barre/.test(error.message) && error.code !== '23505') {
+      // Base pas encore à jour : on enregistre sans le code-barres plutôt que de bloquer l'article
+      if (row.code_barre) throw new Erreur('Mise à jour de la base nécessaire pour les codes-barres : contactez My automation.', 409);
+      delete row.code_barre; ({ data, error } = await ecrire(row));
     }
-    const { data, error } = await sb.from('articles').insert({ ...row, entreprise_id: e.id }).select('id').single();
+    if (error?.code === '23505') throw new Erreur('Ce code-barres est déjà utilisé par un autre article.');
     if (error) throw ('photo' in row ? colonneManquante(error) : new Erreur(error.message));
-    return { id: data.id };
+    return { id: data?.id || b.id };
   },
   async article_delete(sb, b) {
     const { u, e } = await session(sb); patron(u);
@@ -306,6 +351,65 @@ const actions = {
       envoyerWhatsApp(e.whatsapp_patron, `⚠️ *Stock bas – ${bq.nom}*\n${a.article} : il reste ${a.stock_restant}.\nPensez à réapprovisionner.\n— My automation`, { entreprise_id: e.id, sujet: 'stock_bas' }).catch(() => {});
     }
     return { total, nb, detail, alertes: alertes.length };
+  },
+  // Ventes faites sans réseau : envoyées par le téléphone au retour du réseau.
+  // Chaque vente a une référence unique : renvoyée deux fois, elle n'est comptée qu'une fois.
+  // Le stock peut passer en négatif (deux vendeurs ont vendu le dernier article sans réseau) : le responsable est prévenu.
+  async ventes_hors_ligne(sb, b) {
+    const { u, e } = await session(sb);
+    const ventes = (Array.isArray(b.ventes) ? b.ventes : []).slice(0, 50);
+    const resultats = [];
+    for (const v of ventes) {
+      const ref = txt(v?.ref, 80);
+      if (!/^[A-Za-z0-9-]{8,80}$/.test(ref)) { resultats.push({ ref, ok: false, definitif: true, erreur: 'Vente illisible.' }); continue; }
+      try {
+        const bq = await boutiqueAutorisee(sb, u, e, v.boutique_id);
+        const besoin = {};
+        (Array.isArray(v.lignes) ? v.lignes : []).slice(0, 50).forEach(l => {
+          const q = Math.round(Number(l?.quantite));
+          if (l?.article_id && q > 0) besoin[l.article_id] = (besoin[l.article_id] || 0) + q;
+        });
+        const ids = Object.keys(besoin);
+        if (!ids.length) throw new Erreur('Vente vide.');
+        const t = Date.parse(v.vendu_le);
+        const vendu_le = new Date(isNaN(t) ? Date.now() : t).toISOString();
+        const { data: arts } = await sb.from('articles').select('id,nom').eq('entreprise_id', e.id).in('id', ids);
+        const am = Object.fromEntries((arts || []).map(a => [a.id, a]));
+        let total = 0, nb = 0; const detail = [], negatif = [], bas = [];
+        for (const id of ids) {
+          if (!am[id]) throw new Erreur('Un article de la vente n\'existe plus.');
+          const { data, error } = await sb.rpc('enregistrer_vente_hors_ligne', { p_entreprise: e.id, p_boutique: bq.id, p_article: id, p_utilisateur: u.id,
+            p_quantite: besoin[id], p_ref: `${ref}:${id}`, p_vendu_le: vendu_le });
+          if (error) {
+            if (/function|schema cache/i.test(error.message)) throw new Erreur('Mise à jour de la base nécessaire : contactez My automation.', 503);
+            throw new Erreur(`${am[id].nom} : ${error.message.replace(/^.*?:\s*/, '')}`);
+          }
+          const r = data[0];
+          if (r.deja) continue;
+          total += Number(r.montant); nb += besoin[id];
+          detail.push({ article: am[id].nom, quantite: besoin[id], montant: Number(r.montant), stock_restant: r.stock_restant });
+          if (r.stock_restant < 0) negatif.push({ article: am[id].nom, stock_restant: r.stock_restant });
+          else if (r.stock_restant <= r.seuil) bas.push({ article: am[id].nom, stock_restant: r.stock_restant, seuil: r.seuil });
+        }
+        if (detail.length) {
+          notifierN8n('vente', e, { boutique: bq.nom, vendeur: u.nom, articles: detail, montant: total, hors_ligne: true, vendu_le });
+          for (const a of bas) {
+            notifierN8n('stock_bas', e, { boutique: bq.nom, ...a });
+            envoyerWhatsApp(e.whatsapp_patron, `⚠️ *Stock bas – ${bq.nom}*\n${a.article} : il reste ${a.stock_restant}.\nPensez à réapprovisionner.\n— My automation`, { entreprise_id: e.id, sujet: 'stock_bas' }).catch(() => {});
+          }
+          for (const a of negatif) {
+            notifierN8n('stock_negatif', e, { boutique: bq.nom, ...a });
+            envoyerWhatsApp(e.whatsapp_patron, `⚠️ *Stock à vérifier – ${bq.nom}*\n${a.article} : le stock est à ${a.stock_restant}.\nDes ventes faites sans réseau ont dépassé le stock. Comptez cet article et corrigez le stock.\n— My automation`, { entreprise_id: e.id, sujet: 'stock_negatif' }).catch(() => {});
+          }
+        }
+        resultats.push({ ref, ok: true, total, nb, negatif });
+      } catch (err) {
+        // Base pas à jour ou erreur du serveur : on arrête, le téléphone garde les ventes et réessaiera
+        if (!(err instanceof Erreur) || err.status >= 500) { resultats.push({ ref, ok: false, definitif: false, erreur: err instanceof Erreur ? err.message : 'Erreur du serveur.' }); break; }
+        resultats.push({ ref, ok: false, definitif: true, erreur: err.message });
+      }
+    }
+    return { resultats };
   },
   async inventaire(sb, b) {
     // Le responsable fixe la quantité réelle (comptage de départ ou correction)

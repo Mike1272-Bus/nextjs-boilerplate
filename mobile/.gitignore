@@ -1,0 +1,4 @@
+node_modules/
+# Fichiers Firebase : à ajouter par Mike (ils contiennent l'identifiant de son projet Firebase)
+android/app/google-services.json
+ios/App/App/GoogleService-Info.plist

@@ -3,6 +3,9 @@ import { useEffect, useState, useCallback } from 'react';
 import { api, money, Bar, useArticles, ChoixBoutique, boutiqueDefaut, Cherche, Vide, unite } from './base';
 import { Feuille, Compteur, Barres, AireSemaine, m } from './anim';
 import { Icone, Icone3D } from './icones';
+import { BoutonScan } from './scanner';
+import { useIOSNatif } from './natif';
+import { garderVente, erreurReseau, garderTableau, tableauGarde } from './horsligne';
 import { Boutique, Caisse, Cartons, Annonce } from './illus';
 import { CaisseBandeau } from './supervision';
 import { Avatar, FeuilleProfil } from './profil';
@@ -10,6 +13,7 @@ import { useBureau } from './bureau';
 
 // Écran d'entrée : « Se connecter » ou « Créer mon compte » (essai gratuit de 7 jours, sans validation de My automation)
 function Login({ onOk }) {
+  const ios = useIOSNatif(); // App Store : pas de prix dans l'app (règle Apple)
   const [mode, setMode] = useState('connexion');
   const [f, setF] = useState({ code: '', nom: '', pin: '' });
   const [n, setN] = useState({ entreprise: '', responsable: '', whatsapp: '', pin: '', pin2: '', accord_whatsapp: false, site: '' });
@@ -106,7 +110,7 @@ function Login({ onOk }) {
             <label className="coche"><input type="checkbox" checked={n.accord_whatsapp} onChange={e => setN({ ...n, accord_whatsapp: e.target.checked })} />J'accepte de recevoir mes rapports et alertes Hermes sur WhatsApp.</label>
             {erreur}
             <div style={{ height: 16 }} /><button className="btn" disabled={busy}>{busy ? 'Création…' : 'Créer mon compte gratuit'}</button>
-            <div className="offre tel-seul"><Icone n="ok" t={20} /><div><b>7 jours gratuits, sans payer</b>Ensuite 10 $ par mois si l'application vous plaît.</div></div>
+            <div className="offre tel-seul"><Icone n="ok" t={20} /><div><b>7 jours gratuits, sans payer</b>{ios ? 'Essayez Hermes avec toute votre équipe.' : 'Ensuite 10 $ par mois si l\'application vous plaît.'}</div></div>
           </div>
           <p className="aide">Déjà un compte ? <a href="/" onClick={e => { e.preventDefault(); changer('connexion'); }}>Se connecter</a></p>
         </form>
@@ -149,11 +153,12 @@ function raccourcis(me) {
   return r;
 }
 
-function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger }) {
+function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger, file }) {
+  const ios = useIOSNatif();
   const [profil, setProfil] = useState(false);
   const p = me.user.role === 'patron', md = me.entreprise.modules || [], d = me.entreprise.devise;
   const [t, setT] = useState(null);
-  useEffect(() => { if (md.includes('stock')) api('tableau').then(setT).catch(e => notif(e.message, 1)); }, []);
+  useEffect(() => { if (md.includes('stock')) api('tableau').then(j => { garderTableau(me.user.id, j); setT(j); }).catch(e => { const g = e.reseau ? tableauGarde(me.user.id) : null; if (g) setT(g); else notif(e.message, 1); }); }, []);
   const fmt = useCallback(v => money(Math.round(v), d), [d]);
   const bq = me.boutiques.find(b => b.id === me.user.boutique_id);
   const auj = t?.aujourdhui, hier = t?.hier;
@@ -233,6 +238,7 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger }
       ) : <div className="squelette" style={{ height: 230, opacity: .25 }} aria-busy="true" />)}
     </header>
     <div className="page">
+      {md.includes('stock') && <BandeauReseau file={file} />}
       {md.includes('stock') && <button className="gros-vendre" onClick={() => ouvrir('vente')}><span className="rond-p"><Icone3D n="vente" t={38} /></span>Nouvelle vente<Icone n="plus" t={24} /></button>}
       <nav className="actions-rondes" aria-label="Actions rapides">
         {[md.includes('stock') && ['reception', 'reception', 'Réception'], md.includes('stock') && ['stock', 'stock', 'Stock'], md.includes('arrivage') && ['arrivage', 'arrivage', 'Arrivage'], md.includes('arrivage') && ['clients', 'clients', 'Clients'], p && ['rapport', 'rapport', 'Rapport']].filter(Boolean).slice(0, 5).map(([id, ic, l, fort]) =>
@@ -241,8 +247,8 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger }
       <CaisseBandeau sup={sup} ouvrir={ouvrirControle} />
       {bandeau && <div className="card" style={{ background: reste <= 2 ? 'var(--orange-f)' : 'var(--citron-f)', boxShadow: 'none' }}>
         <b style={{ display: 'block', color: reste <= 2 ? 'var(--orange)' : 'var(--citron-t)' }}>{me.entreprise.essai ? 'Essai gratuit' : 'Abonnement'} : {reste > 1 ? `encore ${reste} jours` : reste === 1 ? 'dernier jour demain' : 'dernier jour aujourd\'hui'} (jusqu'au {finFr})</b>
-        <span className="muted">Ensuite : {me.entreprise.montant_mensuel} $ par mois pour garder l'application active. Vos données restent en sécurité.</span>
-        {p && reste <= 3 && <a className="btn petit" style={{ marginTop: 10 }} href={`https://wa.me/243831710181?text=${encodeURIComponent(`Bonjour Mike, je veux continuer My automation pour ${me.entreprise.nom} (${me.entreprise.montant_mensuel} $ par mois).`)}`} target="_blank" rel="noreferrer">Continuer : payer sur WhatsApp</a>}
+        <span className="muted">{ios ? 'Vos données restent en sécurité.' : `Ensuite : ${me.entreprise.montant_mensuel} $ par mois pour garder l'application active. Vos données restent en sécurité.`}</span>
+        {p && reste <= 3 && !ios && <a className="btn petit" style={{ marginTop: 10 }} href={`https://wa.me/243831710181?text=${encodeURIComponent(`Bonjour Mike, je veux continuer My automation pour ${me.entreprise.nom} (${me.entreprise.montant_mensuel} $ par mois).`)}`} target="_blank" rel="noreferrer">Continuer : payer sur WhatsApp</a>}
       </div>}
       {t && <section className="perf" aria-label="Performance">
         <Anneau v={evol} />
@@ -265,7 +271,7 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger }
       <div className="raccourcis-bloc"><div className="titre-section"><h2>Raccourcis</h2></div>
       <div className="liste">{raccourcis(me).map(([id, ic, ti, s, ton]) => <Raccourci key={id} ic={ic} titre={ti} s={s} ton={ton} onClick={() => ouvrir(id)} />)}</div></div>
     </div>
-    <FeuilleProfil me={me} ouvert={profil} fermer={() => setProfil(false)} notif={notif} recharger={recharger} />
+    <FeuilleProfil me={me} ouvert={profil} fermer={() => setProfil(false)} notif={notif} recharger={recharger} onSupprime={onLogout} />
   </div>);
 }
 
@@ -302,7 +308,30 @@ function StockASurveiller({ me, ouvrir, bref }) {
   );
 }
 
-function Mouvement({ me, notif, retour, type, sup, ouvrirControle }) {
+// Bandeau réseau : orange sans réseau, bleu pendant l'envoi des ventes gardées
+function BandeauReseau({ file }) {
+  if (!file) return null;
+  const n = file.attente;
+  const sansReseau = !file.enLigne;
+  if (!sansReseau && !n) return null;
+  const titre = sansReseau ? 'Pas de réseau' : 'Réseau revenu';
+  const texte = sansReseau
+    ? (n === 0 ? 'Vendez normalement : les ventes seront gardées dans le téléphone et partiront toutes seules.'
+      : n === 1 ? 'Vendez normalement : 1 vente est gardée dans le téléphone et partira toute seule.'
+      : `Vendez normalement : ${n} ventes sont gardées dans le téléphone et partiront toutes seules.`)
+    : (n === 1 ? 'Envoi de la vente faite sans réseau…' : `Envoi des ${n} ventes faites sans réseau…`);
+  return (
+    <div className="card" role="status" style={{ background: sansReseau ? 'var(--orange-f)' : 'var(--clair)', boxShadow: 'none', display: 'flex', gap: 12, alignItems: 'center', padding: '12px 14px' }}>
+      <span className="pastille" style={{ background: '#fff', color: sansReseau ? 'var(--orange)' : 'var(--bleu)' }}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          {sansReseau ? <path d="M2 8.8a15 15 0 0 1 4.2-2.6M10.7 5.1A15 15 0 0 1 22 8.8M5 12.6a10 10 0 0 1 5.2-2.7M16.8 11a10 10 0 0 1 2.2 1.6M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M2 2l20 20" />
+            : <><path d="M21 12a9 9 0 1 1-3-6.7" /><path d="M21 3v6h-6" /></>}
+        </svg></span>
+      <div style={{ flex: 1 }}><b style={{ display: 'block', color: sansReseau ? 'var(--orange)' : 'var(--bleu)' }}>{titre}</b><span className="muted">{texte}</span></div>
+    </div>);
+}
+
+function Mouvement({ me, notif, retour, type, sup, ouvrirControle, file }) {
   const [articles, load] = useArticles(notif);
   const [bq, setBq] = useState(boutiqueDefaut(me));
   const [q, setQ] = useState(''); const [panier, setPanier] = useState({}); const [ouvert, setOuvert] = useState(false); const [busy, setBusy] = useState(false);
@@ -320,22 +349,44 @@ function Mouvement({ me, notif, retour, type, sup, ouvrirControle }) {
   };
   const changerBoutique = v => { setBq(v); setPanier({}); };
   const trop = lignes.filter(l => vente && l.n > stockDe(l.a));
+  // Sans réseau : la vente est gardée dans le téléphone et partira toute seule au retour du réseau
+  const garder = () => {
+    garderVente({ uid: me.user.id, boutique_id: bq, lignes });
+    file?.setEnLigne(false);
+    notif(`Pas de réseau : vente gardée dans le téléphone · ${money(total, d)}. Elle partira toute seule.`);
+    setPanier({}); setOuvert(false); setQ(''); load();
+  };
   const valider = async () => {
     setBusy(true);
     try {
+      if (vente && typeof navigator !== 'undefined' && navigator.onLine === false) return garder();
       const r = await api('panier', { type, boutique_id: bq, lignes: lignes.map(l => ({ article_id: l.a.id, quantite: l.n })) });
       notif(vente ? `Vente enregistrée · ${r.nb} article(s) · ${money(r.total, d)}${r.alertes ? ' · stock bas' : ''}` : `Réception enregistrée · ${r.nb} article(s)`);
       setPanier({}); setOuvert(false); setQ(''); load();
-    } catch (e) { notif(e.message, 1); load(); } finally { setBusy(false); }
+    } catch (e) {
+      if (vente && erreurReseau(e)) { try { garder(); } catch (e2) { notif(e2.message, 1); } return; }
+      notif(e.message, 1); load();
+    } finally { setBusy(false); }
   };
-  const vis = (articles || []).filter(a => (a.nom + ' ' + (a.categorie || '')).toLowerCase().includes(q.toLowerCase()));
+  // Scan d'un code-barres : l'article qui porte ce code s'ajoute au panier
+  const parCode = code => {
+    const a = (articles || []).find(x => x.code_barre && x.code_barre === code);
+    if (!a) return { ok: false, titre: 'Aucun article avec ce code', texte: me.user.role === 'patron' ? 'Ajoutez ce code à l\'article dans « Mes articles ».' : 'Demandez au responsable d\'ajouter ce code à l\'article.' };
+    const n = (panier[a.id] || 0) + 1;
+    if (vente && n > stockDe(a)) return { ok: false, titre: a.nom, texte: `Il n'y a que ${stockDe(a)} en stock.` };
+    fixer(a, n);
+    return { ok: true, titre: n > 1 ? `${a.nom} (${n})` : a.nom, texte: vente ? `${money(a.prix_vente, d)} · il en reste ${stockDe(a) - n} en stock` : `Stock actuel ${stockDe(a)}` };
+  };
+  const vis = (articles || []).filter(a => (a.nom + ' ' + (a.categorie || '') + ' ' + (a.code_barre || '')).toLowerCase().includes(q.toLowerCase()));
   return (<>
     <Bar titre={vente ? 'Nouvelle vente' : 'Réception'} retour={retour} />
     <div className="page" style={{ paddingBottom: lignes.length ? 190 : undefined }}>
+      {vente && <BandeauReseau file={file} />}
       {vente && <CaisseBandeau sup={sup} ouvrir={ouvrirControle} />}
       <ChoixBoutique me={me} value={bq} onChange={changerBoutique} />
       <p className="muted">Touchez chaque article pour l'ajouter{vente ? ' : le total se calcule tout seul' : ''}.</p>
-      <Cherche value={q} onChange={setQ} placeholder="Chercher un article" />
+      <div className="ligne-cherche"><Cherche value={q} onChange={setQ} placeholder="Chercher un article" />
+        <BoutonScan continu titre={vente ? 'Scanner un article' : 'Scanner un article reçu'} onCode={parCode} notif={notif} /></div>
       {articles === null ? <div className="squelette" style={{ height: 260 }} aria-busy="true" /> : !vis.length ?
         <div className="card"><Vide Illus={Cartons} titre={q ? 'Aucun article trouvé' : 'Aucun article pour le moment'}>{q ? 'Essayez un autre mot.' : me.user.role === 'patron' ? 'Ajoutez vos articles dans « Mes articles ».' : 'Demandez au responsable d\'ajouter les articles.'}</Vide></div> :
         <div className="liste">{vis.map(a => { const s = stockDe(a), n = panier[a.id] || 0; return (
@@ -457,4 +508,4 @@ function Stock({ me, notif, retour, ouvrir }) {
   </>);
 }
 
-export { Login, Accueil, Mouvement, Stock, Raccourci, raccourcis, VueDepots, JournalRenouvellement };
+export { Login, Accueil, Mouvement, Stock, Raccourci, raccourcis, VueDepots, JournalRenouvellement, BandeauReseau };

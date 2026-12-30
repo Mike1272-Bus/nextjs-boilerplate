@@ -5,10 +5,11 @@ import { api, money, RAYONS, appliquerCouleurs, Bar, useArticles, ChoixBoutique,
 import { Cartons } from './illus';
 import { Feuille } from './anim';
 import { Icone } from './icones';
+import { BoutonScan } from './scanner';
 function Articles({ me, notif, retour }) {
   const [articles, load] = useArticles(notif);
   const [f, setF] = useState(null);
-  const vide = { nom: '', categorie: '', unite: 'pièce', prix_vente: '', prix_achat: '', seuil_alerte: 5 };
+  const vide = { nom: '', categorie: '', unite: 'pièce', prix_vente: '', prix_achat: '', seuil_alerte: 5, code_barre: '' };
   const cats = [...new Set((articles || []).map(a => a.categorie).filter(Boolean))];
   const rn0 = a => Object.fromEntries(me.boutiques.map(b => { const r = a?.renouv?.[b.id]; return [b.id, { actif: !!r?.actif, cible: r?.cible ?? '', heure: r?.heure || '08:00' }]; }));
   const save = async () => {
@@ -31,7 +32,7 @@ function Articles({ me, notif, retour }) {
       <p className="muted">Ajoutez, modifiez ou retirez vos articles à tout moment. Ils apparaissent tout de suite chez vos vendeurs.</p>
       <div className="liste">
         {(articles || []).map(a => (
-          <button key={a.id} className="item" onClick={() => setF({ ...a, prix_achat: a.prix_achat ?? '', rn: rn0(a) })}>
+          <button key={a.id} className="item" onClick={() => setF({ ...a, prix_achat: a.prix_achat ?? '', code_barre: a.code_barre || '', rn: rn0(a) })}>
             <div className="t"><b>{a.nom}</b><small>{a.categorie ? a.categorie + ' · ' : ''}{money(a.prix_vente, me.entreprise.devise)} / {a.unite} · alerte à {a.seuil_alerte}{Object.values(a.renouv || {}).some(r => r.actif) ? ' · renouvelé chaque matin' : ''}</small></div><Icone n="chevron" t={18} className="chev" />
           </button>))}
         {articles && !articles.length && <Vide Illus={Cartons} titre="Aucun article">Touchez « Ajouter un article » pour créer le premier.</Vide>}
@@ -41,6 +42,9 @@ function Articles({ me, notif, retour }) {
     <Feuille onClose={() => setF(null)}>{f && <>
       <h2>{f.id ? 'Modifier l\'article' : 'Nouvel article'}</h2>
       <label>Nom de l'article</label><input value={f.nom} onChange={e => setF({ ...f, nom: e.target.value })} placeholder="ex : Huile 1 L" />
+      <label>Code-barres (facultatif)</label>
+      <div className="ligne-cherche"><input value={f.code_barre || ''} onChange={e => setF({ ...f, code_barre: e.target.value.replace(/\s+/g, '') })} placeholder="Scannez ou tapez le code" inputMode="numeric" style={{ flex: 1, minWidth: 0 }} />
+        <BoutonScan titre="Scanner le code de l'article" libelle="" className="btn-scan petit" onCode={code => { setF(x => ({ ...x, code_barre: code })); notif('Code-barres lu : ' + code); return { ok: true, titre: code }; }} notif={notif} /></div>
       <label>Catégorie (facultatif)</label><input value={f.categorie || ''} onChange={e => setF({ ...f, categorie: e.target.value })} list="cats" placeholder="ex : Alimentation, Robes…" /><datalist id="cats">{cats.map(c => <option key={c} value={c} />)}</datalist>
       <div className="row"><div><label>Prix de vente ({me.entreprise.devise || 'FC'})</label><input value={f.prix_vente} inputMode="decimal" onChange={e => setF({ ...f, prix_vente: e.target.value })} placeholder="0" /></div>
         <div><label>Unité</label><input value={f.unite} onChange={e => setF({ ...f, unite: e.target.value })} list="unites" /><datalist id="unites">{['pièce', 'carton', 'sac', 'kg', 'litre', 'boîte', 'paire'].map(u => <option key={u} value={u} />)}</datalist></div></div>

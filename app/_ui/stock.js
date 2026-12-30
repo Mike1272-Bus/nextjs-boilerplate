@@ -7,6 +7,7 @@ import { Cartons } from './illus';
 import { compresser } from './profil';
 import { VueDepots, JournalRenouvellement } from './e1';
 import { useBureau } from './bureau';
+import { BoutonScan } from './scanner';
 
 export const UNITES = ['pièce', 'bouteille', 'boîte', 'paquet', 'sachet', 'pot', 'coffret', 'carton', 'casier', 'sac', 'douzaine', 'paire', 'rouleau', 'mètre', 'kg', 'g', 'litre', 'ml'];
 
@@ -45,6 +46,9 @@ export function FicheArticle({ me, f, setF, articles, bq, notif, recharger }) {
     <div className="photo-choix"><PhotoArticle a={f} t={72} /><div><label className="btn petit sec fichier"><Icone n="photo" t={18} />{f.photo ? 'Changer la photo' : 'Ajouter une photo'}<input type="file" accept="image/*" onChange={photo} hidden /></label>
       <small className="muted">Facultatif. Une vraie photo aide les vendeurs à trouver l'article.</small>{f.photo && <button type="button" className="lien" onClick={() => setF({ ...f, photo: null, photoChangee: true })}>Retirer la photo</button>}</div></div>
     <label>Nom de l'article</label><input value={f.nom} onChange={e => setF({ ...f, nom: e.target.value })} placeholder="ex : Huile 1 L" />
+    <label>Code-barres (facultatif)</label>
+    <div className="ligne-cherche"><input value={f.code_barre || ''} onChange={e => setF({ ...f, code_barre: e.target.value.replace(/\s+/g, '') })} placeholder="Scannez ou tapez le code" inputMode="numeric" style={{ flex: 1, minWidth: 0 }} />
+      <BoutonScan titre="Scanner le code de l'article" libelle="" className="btn-scan petit" onCode={code => { setF(x => ({ ...x, code_barre: code })); notif('Code-barres lu : ' + code); return { ok: true, titre: code }; }} notif={notif} /></div>
     <label>Catégorie (facultatif)</label><input value={f.categorie || ''} onChange={e => setF({ ...f, categorie: e.target.value })} list="cats" placeholder="ex : Boissons, Épicerie…" /><datalist id="cats">{cats.map(c => <option key={c} value={c} />)}</datalist>
     <label>Unité</label><div className="chips unites">{UNITES.map(u => <button key={u} type="button" className={f.unite === u ? 'on' : ''} onClick={() => setF({ ...f, unite: u })}>{u}</button>)}</div>
     <div className="row"><div><label>Prix d'achat ({d}, facultatif)</label><input value={f.prix_achat ?? ''} inputMode="decimal" onChange={e => setF({ ...f, prix_achat: e.target.value })} /></div>

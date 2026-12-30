@@ -15,9 +15,13 @@ import { useSupervision, ControleSupervision } from './_ui/supervision';
 import { LogoBoutique } from './_ui/profil';
 import { Aide } from './_ui/aide';
 import { useBureau } from './_ui/bureau';
+import { garderMe, meGarde, oublierCopies, useVentesAttente, garderArticles } from './_ui/horsligne';
+import { VerrouEmpreinte } from './_ui/verrou';
+import { oublierNotifications, useIOSNatif } from './_ui/natif';
 export default function App() {
   const [me, setMe] = useState(null);
   const [etat, setEtat] = useState('chargement');
+  const ios = useIOSNatif(); // App Store : pas de paiement dans l'app (règle Apple)
   const [aPayer, setAPayer] = useState(null); // abonnement terminé : facture à payer pour rentrer
   const [vue, setVue] = useState('accueil');
   const [toast, setToast] = useState(null);
@@ -52,39 +56,55 @@ export default function App() {
 
   const charger = useCallback(async () => {
     appliquerCouleurs(null);
-    try { const j = await api('me'); appliquerCouleurs(j.entreprise); setMe(j); setEtat('ok'); }
-    catch (e) { if (e.couleurs) appliquerCouleurs(e.couleurs); setAPayer(e.status === 402 && e.facture ? { id: e.facture, montant: e.montant, nom: e.nom, fin: e.fin } : null); setEtat(e.status === 503 ? 'nodb' : e.status === 402 ? 'suspendu' : 'login'); }
+    try {
+      const j = await api('me'); appliquerCouleurs(j.entreprise); garderMe(j); setMe(j); setEtat('ok');
+      // Garde aussi la liste des articles, pour pouvoir vendre si le réseau coupe plus tard
+      if ((j.entreprise.modules || []).includes('stock')) api('articles').then(a => garderArticles(j.user.id, a.articles)).catch(() => {});
+    }
+    catch (e) {
+      // Pas de réseau : on ouvre l'app avec le dernier profil gardé dans le téléphone
+      const g = e.reseau ? meGarde() : null;
+      if (g?.user) { appliquerCouleurs(g.entreprise); setMe(g); setEtat('ok'); return; }
+      if (e.couleurs) appliquerCouleurs(e.couleurs);
+      setAPayer(e.status === 402 && e.facture ? { id: e.facture, montant: e.montant, nom: e.nom, fin: e.fin } : null);
+      setEtat(e.status === 503 ? 'nodb' : e.status === 402 ? 'suspendu' : 'login');
+    }
   }, []);
   useEffect(() => { charger(); }, [charger]);
+  useEffect(() => { const f = () => charger(); window.addEventListener('online', f); return () => window.removeEventListener('online', f); }, [charger]);
+  const deconnecter = useCallback(async () => { await oublierNotifications(api); await api('logout').catch(() => {}); oublierCopies(); setEtat('login'); }, []);
+  const file = useVentesAttente(etat === 'ok' ? me : null, api, notif);
 
   if (etat === 'chargement') return <div className="app"><div className="page" style={{ paddingTop: 70 }} aria-busy="true"><div className="squelette" style={{ height: 210 }} /><div className="kpis"><div className="squelette" style={{ height: 76 }} /><div className="squelette" style={{ height: 76 }} /></div><div className="squelette" style={{ height: 76 }} /></div></div>;
   if (etat === 'nodb') return <div className="login"><div className="haut"><div className="marque"><div className="logo img"><img src="/logo-hermes.png" alt="" /></div>Hermes</div><h1>Presque prêt</h1><p>L'application est installée, mais la base de données n'est pas encore connectée. My automation s'en occupe.</p></div></div>;
-  if (etat === 'suspendu' && aPayer) return <AbonnementTermine factureId={aPayer.id} montant={aPayer.montant} nomBoutique={aPayer.nom} fin={aPayer.fin} onPaye={charger}
+  if (etat === 'suspendu' && aPayer && !ios) return <AbonnementTermine factureId={aPayer.id} montant={aPayer.montant} nomBoutique={aPayer.nom} fin={aPayer.fin} onPaye={charger}
     onChangerCompte={async () => { await api('logout').catch(() => {}); setAPayer(null); setEtat('login'); }} />;
   if (etat === 'suspendu') return <div className="login"><div className="haut"><div className="marque"><div className="logo img"><img src="/logo-hermes.png" alt="" /></div>Hermes</div>
-    {aPayer ? <><h1>Abonnement terminé</h1><p>Payez votre abonnement par Mobile Money pour retrouver votre application. Vos données sont conservées.</p></>
+    {aPayer && ios ? <><h1>Abonnement terminé</h1><p>Vos données sont conservées. Pour retrouver votre application, contactez My automation.</p></>
+      : aPayer ? <><h1>Abonnement terminé</h1><p>Payez votre abonnement par Mobile Money pour retrouver votre application. Vos données sont conservées.</p></>
       : <><h1>Abonnement en pause</h1><p>Vos données sont conservées. Contactez My automation pour réactiver votre accès.</p></>}</div>
     <div className="corps"><div className="card" style={{ paddingTop: 18 }}><div className="empty" style={{ padding: 6 }}><Pause /></div>
-    {aPayer && <><a className="btn" href={`/payer/${aPayer.id}`}>Payer mon abonnement{aPayer.montant ? ` (${aPayer.montant} $)` : ''}</a><div style={{ height: 10 }} /></>}
-    <a className={aPayer ? 'btn sec' : 'btn'} href="https://wa.me/243831710181">Contacter My automation</a><div style={{ height: 10 }} />
+    {aPayer && !ios && <><a className="btn" href={`/payer/${aPayer.id}`}>Payer mon abonnement{aPayer.montant ? ` (${aPayer.montant} $)` : ''}</a><div style={{ height: 10 }} /></>}
+    {!ios && <><a className={aPayer ? 'btn sec' : 'btn'} href="https://wa.me/243831710181">Contacter My automation</a><div style={{ height: 10 }} /></>}
     <button className="btn sec" onClick={async () => { await api('logout').catch(() => {}); setEtat('login'); }}>Changer de compte</button></div></div></div>;
   if (etat === 'login') return <Login onOk={charger} />;
 
-  const P = { me, notif, retour, recharger: charger, sup, ouvrirControle: () => setCtrl(true), rechargerSup };
+  const P = { me, notif, retour, recharger: charger, sup, ouvrirControle: () => setCtrl(true), rechargerSup, file };
   const ecrans = { vente: <Mouvement {...P} type="vente" />, reception: <Mouvement {...P} type="reception" />, stock: <Stock {...P} ouvrir={ouvrir} />,
     articles: <Stock {...P} ouvrir={ouvrir} />, rapport: <Rapport {...P} />, historique: <Historique {...P} />, clients: <Clients {...P} ouvrir={ouvrir} />,
     arrivage: <Arrivage {...P} />, parametres: <Parametres {...P} />, aide: <Aide {...P} ouvrir={ouvrir} /> };
   return (
     <Animations><div className={'app' + (vue === 'accueil' ? ' sur-accueil' : '')}>
-      <MenuLateral me={me} vue={vue} ouvrir={v => v === vue ? null : v === 'accueil' ? retour() : ouvrir(v)} onLogout={async () => { await api('logout'); setEtat('login'); }} />
+      <MenuLateral me={me} vue={vue} ouvrir={v => v === vue ? null : v === 'accueil' ? retour() : ouvrir(v)} onLogout={() => deconnecter().catch(e => notif(e.message, 1))} />
+      <VerrouEmpreinte me={me} onPin={() => deconnecter().catch(e => notif(e.message, 1))} />
       <Ecran id={vue} sens={vue === 'accueil' ? -1 : 1}>
-        {vue === 'accueil' ? <Accueil {...P} ouvrir={ouvrir} onLogout={async () => { await api('logout'); setEtat('login'); }} /> : ecrans[vue]}
+        {vue === 'accueil' ? <Accueil {...P} ouvrir={ouvrir} onLogout={() => deconnecter().catch(e => notif(e.message, 1))} /> : ecrans[vue]}
       </Ecran>
       <Onglets me={me} vue={vue} ouvrir={v => v === vue ? null : v === 'accueil' ? retour() : ouvrir(v)} plus={() => setPlus(true)} />
       <Feuille onClose={() => setPlus(false)}>{plus && <>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><LogoBoutique me={me} t={46} /><div><h2>Plus</h2><p className="muted">{me.entreprise.nom} · {me.user.nom}</p></div></div><div style={{ height: 8 }} />
         <div className="liste" style={{ boxShadow: 'none', padding: 0 }}>{raccourcis(me).map(([id, ic, ti, s, ton]) => <Raccourci key={id} ic={ic} titre={ti} s={s} ton={ton} onClick={() => { setPlus(false); ouvrir(id); }} />)}</div>
-        <div style={{ height: 12 }} /><button className="btn rouge" onClick={async () => { setPlus(false); await api('logout'); setEtat('login'); }}><Icone n="sortir" t={18} />Se déconnecter</button>
+        <div style={{ height: 12 }} /><button className="btn rouge" onClick={() => { setPlus(false); deconnecter().catch(e => notif(e.message, 1)); }}><Icone n="sortir" t={18} />Se déconnecter</button>
       </>}</Feuille>
       <ControleSupervision sup={sup} ouvert={ctrl} fermer={() => setCtrl(false)} recharger={rechargerSup} notif={notif} />
       <Notification toast={toast} />

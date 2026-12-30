@@ -7,9 +7,12 @@ import { Cartons } from './illus';
 import { CaisseBandeau } from './supervision';
 import { useBureau } from './bureau';
 import { PhotoArticle, etatStock } from './stock';
+import { BoutonScan } from './scanner';
+import { garderVente, erreurReseau } from './horsligne';
+import { BandeauReseau } from './e1';
 
 // Vente et réception : grille d'articles en photos, panier à droite sur ordinateur, barre en bas sur téléphone
-export function Mouvement({ me, notif, retour, type, sup, ouvrirControle }) {
+export function Mouvement({ me, notif, retour, type, sup, ouvrirControle, file }) {
   const [articles, load] = useArticles(notif);
   const bureau = useBureau();
   const [bq, setBq] = useState(boutiqueDefaut(me));
@@ -28,16 +31,36 @@ export function Mouvement({ me, notif, retour, type, sup, ouvrirControle }) {
   };
   const changerBoutique = v => { setBq(v); setPanier({}); };
   const trop = lignes.filter(l => vente && l.n > stockDe(l.a));
+  // Sans réseau : la vente est gardée dans le téléphone et partira toute seule au retour du réseau
+  const garder = () => {
+    garderVente({ uid: me.user.id, boutique_id: bq, lignes });
+    file?.setEnLigne(false);
+    notif(`Pas de réseau : vente gardée dans le téléphone · ${money(total, d)}. Elle partira toute seule.`);
+    setPanier({}); setOuvert(false); setQ(''); load();
+  };
+  // Scan d'un code-barres : l'article qui porte ce code s'ajoute au panier
+  const parCode = code => {
+    const a = (articles || []).find(x => x.code_barre && x.code_barre === code);
+    if (!a) return { ok: false, titre: 'Aucun article avec ce code', texte: me.user.role === 'patron' ? 'Ajoutez ce code à l\'article dans « Articles et stock ».' : 'Demandez au responsable d\'ajouter ce code à l\'article.' };
+    const n = (panier[a.id] || 0) + 1;
+    if (vente && n > stockDe(a)) return { ok: false, titre: a.nom, texte: `Il n'y a que ${stockDe(a)} en stock.` };
+    fixer(a, n);
+    return { ok: true, titre: n > 1 ? `${a.nom} (${n})` : a.nom, texte: vente ? `${money(a.prix_vente, d)} · il en reste ${stockDe(a) - n} en stock` : `Stock actuel ${stockDe(a)}` };
+  };
   const valider = async () => {
     setBusy(true);
     try {
+      if (vente && typeof navigator !== 'undefined' && navigator.onLine === false) return garder();
       const r = await api('panier', { type, boutique_id: bq, lignes: lignes.map(l => ({ article_id: l.a.id, quantite: l.n })) });
       notif(vente ? `Vente enregistrée · ${r.nb} article(s) · ${money(r.total, d)}${r.alertes ? ' · stock bas' : ''}` : `Réception enregistrée · ${r.nb} article(s)`);
       setPanier({}); setOuvert(false); setQ(''); load();
-    } catch (e) { notif(e.message, 1); load(); } finally { setBusy(false); }
+    } catch (e) {
+      if (vente && erreurReseau(e)) { try { garder(); } catch (e2) { notif(e2.message, 1); } return; }
+      notif(e.message, 1); load();
+    } finally { setBusy(false); }
   };
   const cats = useMemo(() => [...new Set((articles || []).map(a => a.categorie).filter(Boolean))].sort(), [articles]);
-  const vis = (articles || []).filter(a => (!cat || a.categorie === cat) && (a.nom + ' ' + (a.categorie || '')).toLowerCase().includes(q.toLowerCase()));
+  const vis = (articles || []).filter(a => (!cat || a.categorie === cat) && (a.nom + ' ' + (a.categorie || '') + ' ' + (a.code_barre || '')).toLowerCase().includes(q.toLowerCase()));
   const bloque = busy || !lignes.length || trop.length > 0 || (vente && sup?.verrouillee);
   const titreV = vente ? `Valider la vente · ${money(total, d)}` : `Ajouter au stock · ${nbArt} article(s)`;
 
@@ -60,8 +83,10 @@ export function Mouvement({ me, notif, retour, type, sup, ouvrirControle }) {
     <Bar titre={vente ? 'Nouvelle vente' : 'Réception'} retour={retour} />
     <div className="page caisse-p" style={{ paddingBottom: !bureau && lignes.length ? 190 : undefined }}>
       <div className="caisse-g">
+        {vente && <BandeauReseau file={file} />}
         {vente && <CaisseBandeau sup={sup} ouvrir={ouvrirControle} />}
-        <div className="barre-outils"><Cherche value={q} onChange={setQ} placeholder="Chercher un article" /><ChoixBoutique me={me} value={bq} onChange={changerBoutique} /></div>
+        <div className="barre-outils"><div className="ligne-cherche"><Cherche value={q} onChange={setQ} placeholder="Chercher un article" />
+          <BoutonScan continu titre={vente ? 'Scanner un article' : 'Scanner un article reçu'} onCode={parCode} notif={notif} /></div><ChoixBoutique me={me} value={bq} onChange={changerBoutique} /></div>
         {cats.length > 1 && <div className="chips filtres"><button className={!cat ? 'on' : ''} onClick={() => setCat('')}>Tout</button>{cats.map(c => <button key={c} className={cat === c ? 'on' : ''} onClick={() => setCat(c)}>{c}</button>)}</div>}
         {articles === null ? <div className="squelette" style={{ height: 260 }} aria-busy="true" /> : !vis.length ?
           <div className="card"><Vide Illus={Cartons} titre={q ? 'Aucun article trouvé' : 'Aucun article pour le moment'}>{q ? 'Essayez un autre mot.' : me.user.role === 'patron' ? 'Ajoutez vos articles dans « Articles et stock ».' : 'Demandez au responsable d\'ajouter les articles.'}</Vide></div> :
