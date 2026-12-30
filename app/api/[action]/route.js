@@ -27,7 +27,7 @@ async function session(sb) {
     err.couleurs = { couleur: e?.couleur, couleur2: e?.couleur2 };
     // Abonnement simplement arrivé à sa date de fin (pas suspendu à la main) : le client peut payer lui-même pour rentrer.
     if (e && e.installation_payee && e.abonnement_actif !== false && Number(e.montant_mensuel) > 0) {
-      try { err.facture = (await creerFacture(sb, e, 'mensuel')).facture_id; err.montant = Number(e.montant_mensuel); err.nom = e.nom; }
+      try { err.facture = (await creerFacture(sb, e, 'mensuel')).facture_id; err.montant = Number(e.montant_mensuel); err.nom = e.nom; err.fin = e.abonnement_fin || null; }
       catch (x) { console.warn('facture abonnement expiré :', x?.message || x); }
     }
     throw err;
@@ -857,7 +857,7 @@ const actions = {
     if (ouvert && ouvert.telephone === tel && ouvert.methode === methode) return { paiement: vuePaiement(ouvert) };
     if ((recents || []).length >= 5) throw new Erreur('Trop d\'essais pour cette facture. Réessayez dans une heure ou contactez My automation au 083 17 10 181.', 429);
     const cle = `ma-${f.numero}-${crypto.randomUUID()}`;
-    const reference_commande = `MA-${f.numero}`;
+    const reference_commande = `MA-${f.numero}-${((recents || []).length + 1)}${crypto.randomUUID().slice(0, 4)}`; // une référence par essai
     const { data: p, error } = await sb.from('paiements_fondeka').insert({ facture_id: f.id, entreprise_id: f.entreprise_id, cle_idempotence: cle,
       reference_commande, environnement: fondekaEnvironnement(), methode, telephone: tel, montant: f.montant }).select('id').single();
     if (error) throw new Erreur('Paiement indisponible pour le moment, réessayez.');
@@ -934,6 +934,6 @@ export async function POST(req, { params }) {
   } catch (err) {
     const status = err instanceof Erreur ? err.status : 500;
     if (status === 500) console.error(err);
-    return NextResponse.json({ ok: false, erreur: status === 500 ? 'Erreur du serveur, réessayez.' : err.message, ...(err.couleurs ? { couleurs: err.couleurs } : {}), ...(err.deja ? { deja_compte: true } : {}), ...(err.facture ? { facture: err.facture, montant: err.montant, nom: err.nom } : {}) }, { status });
+    return NextResponse.json({ ok: false, erreur: status === 500 ? 'Erreur du serveur, réessayez.' : err.message, ...(err.couleurs ? { couleurs: err.couleurs } : {}), ...(err.deja ? { deja_compte: true } : {}), ...(err.facture ? { facture: err.facture, montant: err.montant, nom: err.nom, fin: err.fin } : {}) }, { status });
   }
 }

@@ -53,13 +53,13 @@ export default function App() {
   const charger = useCallback(async () => {
     appliquerCouleurs(null);
     try { const j = await api('me'); appliquerCouleurs(j.entreprise); setMe(j); setEtat('ok'); }
-    catch (e) { if (e.couleurs) appliquerCouleurs(e.couleurs); setAPayer(e.status === 402 && e.facture ? { id: e.facture, montant: e.montant, nom: e.nom } : null); setEtat(e.status === 503 ? 'nodb' : e.status === 402 ? 'suspendu' : 'login'); }
+    catch (e) { if (e.couleurs) appliquerCouleurs(e.couleurs); setAPayer(e.status === 402 && e.facture ? { id: e.facture, montant: e.montant, nom: e.nom, fin: e.fin } : null); setEtat(e.status === 503 ? 'nodb' : e.status === 402 ? 'suspendu' : 'login'); }
   }, []);
   useEffect(() => { charger(); }, [charger]);
 
   if (etat === 'chargement') return <div className="app"><div className="page" style={{ paddingTop: 70 }} aria-busy="true"><div className="squelette" style={{ height: 210 }} /><div className="kpis"><div className="squelette" style={{ height: 76 }} /><div className="squelette" style={{ height: 76 }} /></div><div className="squelette" style={{ height: 76 }} /></div></div>;
   if (etat === 'nodb') return <div className="login"><div className="haut"><div className="marque"><div className="logo img"><img src="/logo-hermes.png" alt="" /></div>Hermes</div><h1>Presque prêt</h1><p>L'application est installée, mais la base de données n'est pas encore connectée. My automation s'en occupe.</p></div></div>;
-  if (etat === 'suspendu' && aPayer) return <AbonnementTermine factureId={aPayer.id} montant={aPayer.montant} nomBoutique={aPayer.nom} onPaye={charger}
+  if (etat === 'suspendu' && aPayer) return <AbonnementTermine factureId={aPayer.id} montant={aPayer.montant} nomBoutique={aPayer.nom} fin={aPayer.fin} onPaye={charger}
     onChangerCompte={async () => { await api('logout').catch(() => {}); setAPayer(null); setEtat('login'); }} />;
   if (etat === 'suspendu') return <div className="login"><div className="haut"><div className="marque"><div className="logo img"><img src="/logo-hermes.png" alt="" /></div>Hermes</div>
     {aPayer ? <><h1>Abonnement terminé</h1><p>Payez votre abonnement par Mobile Money pour retrouver votre application. Vos données sont conservées.</p></>
