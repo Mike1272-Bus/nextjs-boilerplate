@@ -17,12 +17,12 @@ function Login({ onOk }) {
   const [mode, setMode] = useState('connexion');
   const [f, setF] = useState({ code: '', nom: '', pin: '' });
   const [n, setN] = useState({ entreprise: '', responsable: '', whatsapp: '', pin: '', pin2: '', accord_whatsapp: false, site: '' });
-  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [pret, setPret] = useState(null); const [copie, setCopie] = useState(false);
+  const [err, setErr] = useState(''); const [info, setInfo] = useState(''); const [busy, setBusy] = useState(false); const [pret, setPret] = useState(null); const [copie, setCopie] = useState(false);
   useEffect(() => {
     try { const s = JSON.parse(localStorage.getItem('ma_login') || '{}'); setF(x => ({ ...x, code: s.code || '', nom: s.nom || '' })); } catch {}
     try { if (new URLSearchParams(location.search).get('compte') === 'nouveau') setMode('inscription'); } catch {}
   }, []);
-  const changer = m => { setMode(m); setErr(''); try { history.replaceState(null, '', m === 'inscription' ? '/?compte=nouveau' : '/'); } catch {} };
+  const changer = m => { setMode(m); setErr(''); setInfo(''); try { history.replaceState(null, '', m === 'inscription' ? '/?compte=nouveau' : '/'); } catch {} };
   const go = async e => {
     e.preventDefault(); setBusy(true); setErr('');
     try { await api('login', f); try { localStorage.setItem('ma_login', JSON.stringify({ code: f.code, nom: f.nom })); } catch {} onOk(); }
@@ -38,14 +38,15 @@ function Login({ onOk }) {
       try { localStorage.setItem('ma_login', JSON.stringify({ code: r.code, nom: r.responsable })); } catch {}
       setF(x => ({ ...x, code: r.code, nom: r.responsable })); setPret(r); try { history.replaceState(null, '', '/'); } catch {} window.scrollTo(0, 0);
     } catch (x) {
-      setErr(x.message);
-      if (x.deja) { setF(y => ({ ...y, code: '', nom: n.responsable })); setMode('connexion'); }
+      // Numéro déjà inscrit : on passe sur « Se connecter » avec une note bleue (pas une erreur rouge)
+      if (x.deja) { setErr(''); setInfo(x.message); setF(y => ({ ...y, code: '', nom: n.responsable })); setMode('connexion'); }
+      else setErr(x.message);
     } finally { setBusy(false); }
   };
   const copier = async () => { try { await navigator.clipboard.writeText(pret.code); setCopie(true); setTimeout(() => setCopie(false), 2500); } catch {} };
   const finFr = pret?.essai_fin ? new Date(pret.essai_fin + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }) : '';
   const set = k => e => setN({ ...n, [k]: e.target.value });
-  const marque = <div className="marque"><div className="logo img"><img src="/logo-hermes.png" alt="" /></div>Hermes</div>;
+  const marque = <div className="marque"><div className="logo img"><img src="/logo-carton.png" alt="" /></div>Hermes</div>;
   const bascule = <div className="bascule" role="tablist" aria-label="Choix">
     <button type="button" role="tab" aria-selected={mode === 'connexion'} className={mode === 'connexion' ? 'on' : ''} onClick={() => changer('connexion')}>Se connecter</button>
     <button type="button" role="tab" aria-selected={mode === 'inscription'} className={mode === 'inscription' ? 'on' : ''} onClick={() => changer('inscription')}>Créer mon compte</button></div>;
@@ -53,7 +54,7 @@ function Login({ onOk }) {
 
   if (pret) return (
     <div className="login connexion entree">
-      <div className="haut">{marque}<img className="illus-img" src="/illus-connexion.webp" alt="" width="640" height="601" />
+      <div className="haut">{marque}<img className="illus-img" src="/illus-connexion-t.webp" alt="" width="640" height="601" />
         <h1>Votre compte est prêt</h1><p>Votre essai gratuit court jusqu'au {finFr}.</p></div>
       <div className="corps"><div className="card">
         <p style={{ fontWeight: 600, textAlign: 'center' }}>Votre code entreprise</p>
@@ -72,7 +73,7 @@ function Login({ onOk }) {
     <div className="login connexion entree">
       <div className="haut">
         {marque}
-        <img className="illus-img" src="/illus-connexion.webp" alt="" width="640" height="601" />
+        <img className="illus-img" src="/illus-connexion-t.webp" alt="" width="640" height="601" />
         <h1><span className="tel-seul">Votre boutique, dans votre poche</span><span className="pc-seul">Votre boutique, sur grand écran</span></h1>
         <p><span className="tel-seul">{mode === 'inscription' ? 'Créez votre compte en 1 minute. 7 jours gratuits.' : 'Ventes, stock et clients, à jour à chaque vente.'}</span>
           <span className="pc-seul">Ventes, stock et clients au même endroit, sur votre téléphone et sur votre ordinateur.</span></p>
@@ -83,9 +84,10 @@ function Login({ onOk }) {
           <div className="card">
             <h2 className="pc-seul titre-form">Se connecter</h2>
             {bascule}
-            <label htmlFor="c">Code de l'entreprise</label><input id="c" value={f.code} onChange={e => setF({ ...f, code: e.target.value })} placeholder="ex : KAP05" autoCapitalize="characters" autoComplete="organization" required />
+            {info && <p className="info-co" role="status"><Icone n="aide" t={18} />{info}</p>}
+            <label htmlFor="c">Code de l'entreprise</label><input id="c" value={f.code} onChange={e => { setF({ ...f, code: e.target.value }); setErr(''); }} placeholder="ex : KAP05" autoCapitalize="characters" autoComplete="organization" required />
             <label htmlFor="n">Votre nom</label><input id="n" value={f.nom} onChange={e => setF({ ...f, nom: e.target.value })} placeholder="ex : Patrick" autoComplete="username" required />
-            <label htmlFor="p">Code PIN</label><input id="p" value={f.pin} onChange={e => setF({ ...f, pin: e.target.value })} inputMode="numeric" type="password" maxLength={6} placeholder="4 à 6 chiffres" autoComplete="current-password" required />
+            <label htmlFor="p">Code PIN</label><input id="p" value={f.pin} onChange={e => { setF({ ...f, pin: e.target.value }); setErr(''); }} inputMode="numeric" type="password" maxLength={6} placeholder="4 à 6 chiffres" autoComplete="current-password" required />
             {erreur}
             <div style={{ height: 16 }} /><button className="btn" disabled={busy}>{busy ? 'Connexion…' : 'Se connecter'}</button>
           </div>
