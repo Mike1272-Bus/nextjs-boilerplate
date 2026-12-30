@@ -805,3 +805,20 @@ kbd{font:700 12.5px 'DM Sans';background:#fff;border-radius:7px;padding:3px 9px;
   .sv-sur{font-size:12.5px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--gris);margin-bottom:6px}
 }
 .sv-pied{margin-top:14px}
+
+/* Connexion / Créer mon compte au design bleu Hermes (30/12) : bandeau en dégradé bleu Hermes comme le menu,
+   mascotte détourée, onglet actif en dégradé, bouton menthe, note bleue (pas rouge) quand le numéro a déjà un compte */
+.login .haut{background:linear-gradient(180deg,#3b93f4 0%,#1f62d8 100%);box-shadow:0 22px 44px -26px rgba(20,70,170,.75)}
+.login .haut::before{content:'';position:absolute;inset:-30% -20% auto auto;width:70%;height:70%;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.22),rgba(255,255,255,0) 70%);z-index:-1}
+.login .marque .logo.img{width:44px;height:44px;border-radius:13px;overflow:hidden;background:none;box-shadow:0 6px 14px -8px rgba(10,40,110,.6)}
+.login .marque .logo.img img{position:static;width:100%;height:100%;left:auto;top:auto;object-fit:cover;border-radius:13px}
+.login .haut .illus-img{background:radial-gradient(45.4% 48.3% at 50% 51.6%,rgba(255,255,255,.2) 98%,rgba(255,255,255,0) 100%)}
+.login h1{font-weight:800;text-shadow:0 1px 10px rgba(20,60,140,.2)}
+.login .haut p{color:rgba(255,255,255,.92)}
+.login .card{border-radius:26px;box-shadow:var(--ombre),0 24px 48px -30px rgba(20,60,120,.45)}
+.bascule{background:#eef4fc}
+.bascule button.on{background:linear-gradient(120deg,#2f84ef,#46aef5);color:#fff;box-shadow:0 8px 16px -10px rgba(31,98,216,.8)}
+.login .aide a{color:var(--bleu-t)}
+.info-co{display:flex;gap:9px;align-items:flex-start;background:#eaf4fe;color:#1a4fa8;border-radius:16px;padding:12px 14px;font-size:14px;font-weight:600;margin:12px 0 2px;line-height:1.35}
+.info-co svg{flex:none;margin-top:1px}
+.login .haut .points svg{color:var(--menthe)}
