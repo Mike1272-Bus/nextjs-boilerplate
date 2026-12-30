@@ -224,13 +224,15 @@ const actions = {
     const row = { nom: txt(b.nom, 120), categorie: txt(b.categorie, 60) || null, unite: txt(b.unite, 30) || 'pièce',
       prix_vente: num(b.prix_vente) ?? 0, prix_achat: num(b.prix_achat), seuil_alerte: Math.max(0, Math.round(num(b.seuil_alerte) ?? 5)) };
     if (!row.nom) throw new Erreur('Donnez un nom à l\'article.');
+    // Photo facultative : envoyée seulement si elle change (null = retirer)
+    if (b.photo !== undefined) row.photo = b.photo ? imageValide(b.photo) : null;
     if (b.id) {
       const { error } = await sb.from('articles').update(row).eq('id', b.id).eq('entreprise_id', e.id);
-      if (error) throw new Erreur(error.message);
+      if (error) throw ('photo' in row ? colonneManquante(error) : new Erreur(error.message));
       return { id: b.id };
     }
     const { data, error } = await sb.from('articles').insert({ ...row, entreprise_id: e.id }).select('id').single();
-    if (error) throw new Erreur(error.message);
+    if (error) throw ('photo' in row ? colonneManquante(error) : new Erreur(error.message));
     return { id: data.id };
   },
   async article_delete(sb, b) {
@@ -335,7 +337,11 @@ const actions = {
   },
   async rapport(sb, b) {
     const { u, e } = await session(sb); patron(u);
-    return { rapport: await construireRapport(sb, e, ['semaine', 'mois'].includes(b.periode) ? b.periode : 'jour') };
+    const rapport = await construireRapport(sb, e, ['semaine', 'mois'].includes(b.periode) ? b.periode : 'jour');
+    // Photos des articles (si la colonne existe) pour l'écran : sans effet sur le compte rendu WhatsApp
+    const ids = [...new Set([...rapport.meilleurs, ...rapport.bas].map(x => x.article_id).filter(Boolean))];
+    if (ids.length) { const { data, error } = await sb.from('articles').select('id,photo').in('id', ids); if (!error) rapport.photos = Object.fromEntries((data || []).filter(x => x.photo).map(x => [x.id, x.photo])); }
+    return { rapport };
   },
   async rapport_envoyer(sb, b) {
     const { u, e } = await session(sb); patron(u);
