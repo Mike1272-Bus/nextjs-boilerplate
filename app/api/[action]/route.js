@@ -8,7 +8,7 @@ import {
   journaliser, suivi, enEssai, ESSAI_JOURS, changerFinAbonnement
 } from '../../../lib/server';
 import { creerFacture, appliquerPaiement, suivreFondeka, lirePaiementFondeka } from '../../../lib/paiement';
-import { alerteActive, envoyerAlerte, alerteNouveauCompte } from '../../../lib/alerte';
+import { alerteActive, envoyerAlerte, alerteNouveauCompte, alertePaiementDeclare } from '../../../lib/alerte';
 import { fondekaActif, fondekaEnvironnement, METHODES, telFondeka, devis, encaisser, messageErreur, STATUTS, TERMINAUX } from '../../../lib/fondeka';
 
 export const dynamic = 'force-dynamic';
@@ -62,6 +62,9 @@ const avecEssai = e => ({ ...e, essai: enEssai(e), essai_debut: enEssai(e) ? e.i
 const CHAMPS_ADMIN = 'id,code,nom,devise,whatsapp_patron,couleur,couleur2,abonnement_actif,abonnement_fin,frais_installation,montant_mensuel,lien_paiement_installation,lien_paiement_mensuel,installation_payee,installation_payee_le';
 const lienOk = v => /^https?:\/\/\S+$/i.test(String(v || '').trim());
 const OPERATEURS = ['mpesa', 'airtel', 'orange', 'mtn'];
+// Lien Fondeka général de l'abonnement, choisi selon le prix de la boutique (le montant est fixé dans le lien)
+const cleMensuel = m => 'fondeka_mensuel_' + String(Math.round(Number(m) * 100) / 100).replace('.', '_');
+const lienMensuel = (p, m) => p[cleMensuel(m)] || (Number(m) === 10 ? p.fondeka_mensuel : null) || null;
 const numFacture = f => `MA-${new Date(f.created_at).getUTCFullYear()}-${String(f.numero).padStart(4, '0')}`;
 async function lireParametres(sb) {
   const { data } = await sb.from('parametres').select('valeur').eq('cle', 'paiement').maybeSingle();
@@ -634,13 +637,30 @@ const actions = {
     // PIN : on ne garde que son empreinte, donc pour l'envoyer au client on peut le redéfinir ici
     if (b.pin !== undefined && b.pin !== '' && !/^\d{4,6}$/.test(String(b.pin))) throw new Erreur('PIN : 4 à 6 chiffres.');
     // Même calcul que pour un paiement Fondeka confirmé (lib/paiement.js)
-    const { entreprise: data, facture_id } = await appliquerPaiement(sb, e, { type, champs: CHAMPS_ADMIN, source: 'admin' });
+    // Facture précise (paiement signalé confirmé depuis « Paiements à vérifier ») : elle doit être celle de ce client et pas déjà payée
+    let factureId = null;
+    if (b.facture_id) {
+      const { data: fx } = await sb.from('factures').select('id,statut,type,entreprise_id').eq('id', txt(b.facture_id, 40)).maybeSingle();
+      if (!fx || fx.entreprise_id !== e.id || fx.type !== type) throw new Erreur('Facture introuvable pour ce client.');
+      if (fx.statut === 'payee') throw new Erreur('Cette facture est déjà payée.');
+      factureId = fx.id;
+    }
+    const { entreprise: data, facture_id } = await appliquerPaiement(sb, e, { type, factureId, champs: CHAMPS_ADMIN, source: 'admin' });
     const { data: p } = await sb.from('utilisateurs').select('id,nom').eq('entreprise_id', e.id).eq('role', 'patron').order('created_at').limit(1);
     if (b.pin !== undefined && b.pin !== '' && p?.[0]) await sb.from('utilisateurs').update({ pin_hash: hashPin(b.pin) }).eq('id', p[0].id);
     const { id, ...ent } = data;
     return { type, facture_id, entreprise: { ...avecEssai(ent), patron_nom: p?.[0]?.nom || '' } };
   },
 
+  // Paiement signalé mais introuvable dans Fondeka : la facture repasse « à payer », le client voit que sa référence n'a pas été trouvée
+  async admin_facture_refuser(sb, b) {
+    admin(b);
+    const id = txt(b.id, 40);
+    const { data: f } = await sb.from('factures').select('id,statut').eq('id', id).maybeSingle();
+    if (!f || f.statut !== 'declaree') throw new Erreur('Ce paiement n\'attend plus de confirmation.');
+    await sb.from('factures').update({ statut: 'en_attente', operateur: 'refuse', declaree_le: null }).eq('id', id).eq('statut', 'declaree');
+    return { statut: 'en_attente' };
+  },
   // Alerte email (à Mike seul) : état, ou envoi immédiat de l'alerte de demain pour tester
   async admin_alerte(sb, b) {
     admin(b);
@@ -805,7 +825,9 @@ const actions = {
     const v = { nom: txt(b.nom, 80), whatsapp: normTel(b.whatsapp) || '' };
     for (const o of OPERATEURS) v[o] = txt(b[o], 20);
     // Liens Fondeka (un par montant, car le montant est fixé dans le lien)
-    for (const k of ['fondeka_install_10', 'fondeka_install_15', 'fondeka_install_20', 'fondeka_mensuel']) {
+    const cles = ['fondeka_install_10', 'fondeka_install_15', 'fondeka_install_20', 'fondeka_mensuel',
+      ...Object.keys(b).filter(k => /^fondeka_mensuel_\d{1,4}(_\d{1,2})?$/.test(k))];
+    for (const k of cles) {
       const l = String(b[k] || '').trim();
       if (l && !lienOk(l)) throw new Erreur('Lien Fondeka invalide (il doit commencer par https://).');
       v[k] = l.slice(0, 500);
@@ -816,14 +838,14 @@ const actions = {
   async facture_lire(sb, b) {
     const id = txt(b.id, 40);
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Erreur('Facture introuvable.', 404);
-    const { data: f } = await sb.from('factures').select('id,numero,type,libelle,montant,statut,operateur,payee_le,declaree_le,created_at,entreprise_id').eq('id', id).maybeSingle();
+    const { data: f } = await sb.from('factures').select('id,numero,type,libelle,montant,statut,operateur,transaction,payee_le,declaree_le,created_at,entreprise_id').eq('id', id).maybeSingle();
     if (!f || f.statut === 'annulee') throw new Erreur('Facture introuvable.', 404);
     const { data: e } = await sb.from('entreprises').select('code,nom,abonnement_fin,lien_paiement_installation,lien_paiement_mensuel').eq('id', f.entreprise_id).single();
     const p = await lireParametres(sb);
     const moyens = OPERATEURS.filter(o => p[o]).map(o => ({ id: o, numero: p[o] }));
     // Lien du client en priorité, sinon le lien Fondeka général qui correspond au montant
     const montant = Math.round(Number(f.montant));
-    const general = f.type === 'installation' ? p[`fondeka_install_${montant}`] : (montant === 10 ? p.fondeka_mensuel : null);
+    const general = f.type === 'installation' ? p[`fondeka_install_${montant}`] : lienMensuel(p, f.montant);
     const carte = (f.type === 'installation' ? e?.lien_paiement_installation : e?.lien_paiement_mensuel) || general;
     const { entreprise_id, ...ff } = f;
     // Paiement Fondeka en cours ou dernier essai (pour reprendre l'écran d'attente après un rechargement)
@@ -912,7 +934,8 @@ const actions = {
   async facture_declarer(sb, b) {
     const id = txt(b.id, 40);
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Erreur('Facture introuvable.', 404);
-    if (!OPERATEURS.concat('carte').includes(b.operateur)) throw new Erreur('Choisissez comment vous avez payé.');
+    if (!OPERATEURS.concat('carte', 'fondeka_lien').includes(b.operateur)) throw new Erreur('Choisissez comment vous avez payé.');
+    if (b.operateur === 'fondeka_lien' && !/^[A-Za-z0-9-]{4,40}$/.test(String(b.transaction || '').trim())) throw new Erreur('Tapez la référence de la transaction (elle commence souvent par TX).');
     const { data: f } = await sb.from('factures').select('id,numero,montant,type,statut,entreprise_id').eq('id', id).maybeSingle();
     if (!f) throw new Erreur('Facture introuvable.', 404);
     if (f.statut === 'payee') return { statut: 'payee' };
@@ -921,6 +944,9 @@ const actions = {
       telephone: normTel(b.telephone) || null, declaree_le: new Date().toISOString() }).eq('id', id);
     const { data: e } = await sb.from('entreprises').select('code,nom,whatsapp_patron').eq('id', f.entreprise_id).single();
     notifierN8n('paiement_declare', e, { facture: `MA-${f.numero}`, type: f.type, montant: f.montant, operateur: b.operateur, transaction: txt(b.transaction, 60) });
+    // Alerte email à Mike : un paiement attend sa confirmation dans /admin (jamais d'email au client)
+    try { await alertePaiementDeclare({ code: e?.code, nom: e?.nom, montant: f.montant, type: f.type, operateur: b.operateur, transaction: txt(b.transaction, 60), whatsapp: e?.whatsapp_patron }); }
+    catch (x) { console.warn('alerte paiement signalé :', x?.message || x); }
     return { statut: 'declaree' };
   }
 };

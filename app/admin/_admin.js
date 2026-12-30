@@ -57,6 +57,7 @@ function Paiement({ v, set }) {
   );
 }
 
+const cleMensuel = m => Number(m) === 10 ? 'fondeka_mensuel' : 'fondeka_mensuel_' + String(Math.round(Number(m) * 100) / 100).replace('.', '_');
 const VIDE = { code: '', couleur: '#3b4fe4', couleur2: '#5667e7', abonnement_actif: true, abonnement_fin: '', frais_installation: 15, montant_mensuel: 10, lien_paiement_installation: '', lien_paiement_mensuel: '' };
 
 // Espace administrateur Hermes (refonte bleu Hermes) : partagé par /admin et /admin/essais
@@ -72,6 +73,19 @@ export default function Admin({ debut }) {
   const [recu, setRecu] = useState('');         // lien du reçu après paiement
   const [pp, setPp] = useState({ nom: '', mpesa: '', airtel: '', orange: '', mtn: '', fondeka_install_10: '', fondeka_install_15: '', fondeka_install_20: '', fondeka_mensuel: '' }); const [msgP, setMsgP] = useState('');
   const [aVerifier, setAVerifier] = useState(null);
+  const [msgV, setMsgV] = useState('');
+  const confirmerPaiement = async x => {
+    if (!window.confirm(`Confirmer le paiement de ${x.nom} (${Number(x.montant)} $, réf. ${x.transaction || '?'}) ? Son abonnement repart pour 1 mois.`)) return;
+    setMsgV('…'); const j = await post('admin_paiement', { code: x.code, type: x.type, facture_id: x.id, pin: '', admin_key: cle });
+    if (!j.ok) return setMsgV('❌ ' + j.erreur);
+    setAVerifier(l => (l || []).filter(y => y.id !== x.id)); setMsgV(`✅ ${x.nom} : abonnement prolongé jusqu'au ${j.entreprise.abonnement_fin}. Hermes se rouvre chez lui.`);
+  };
+  const refuserPaiement = async x => {
+    if (!window.confirm(`Refuser le paiement signalé par ${x.nom} ? Il verra que la référence n'a pas été trouvée et pourra réessayer.`)) return;
+    setMsgV('…'); const j = await post('admin_facture_refuser', { id: x.id, admin_key: cle });
+    if (!j.ok) return setMsgV('❌ ' + j.erreur);
+    setAVerifier(l => (l || []).map(y => y.id === x.id ? { ...y, statut: 'en_attente', operateur: 'refuse' } : y)); setMsgV(`${x.nom} : paiement refusé, la facture repasse à payer.`);
+  };
   const [rappels, setRappels] = useState(null);
   const [alerteMsg, setAlerteMsg] = useState('');
   const testerAlerte = async () => {
@@ -464,10 +478,12 @@ export default function Admin({ debut }) {
     </div>
     <div className={'a-grille' + (bureau ? ' g-21' : '')}>
       <div className="a-col">
-        <section className="a-carte"><h3>Paiements à vérifier</h3>{!aVerifier ? <div className="squelette" style={{ height: 70 }} /> : aVerifier.length === 0 ? <p className="a-vide">Rien à vérifier.</p>
+        <section className="a-carte"><h3>Paiements à confirmer</h3>{!aVerifier ? <div className="squelette" style={{ height: 70 }} /> : aVerifier.length === 0 ? <p className="a-vide">Rien à vérifier.</p>
           : <div className="a-faire">{aVerifier.map(x => <div key={x.id} className="a-fl"><span className={'ico-k' + (x.statut === 'declaree' ? ' att' : '')}><Icone n="portefeuille" t={20} /></span>
-            <span className="t"><b>{x.nom} · {Number(x.montant)} $</b><small>{x.type === 'installation' ? 'Installation' : 'Mois'} · {x.statut === 'declaree' ? `signalé payé via ${x.operateur || '?'}${x.transaction ? ' · réf. ' + x.transaction : ''}` : 'facture en attente'}</small></span>
-            <button type="button" className="a-pill vert" onClick={() => ouvrirFiche(x.code)}>Vérifier</button></div>)}</div>}</section>
+            <span className="t"><b>{x.nom} · {Number(x.montant)} $</b><small>{x.type === 'installation' ? 'Installation' : 'Mois'} · {x.statut === 'declaree' ? `signalé payé via ${x.operateur === 'fondeka_lien' ? 'lien Fondeka' : x.operateur || '?'}${x.transaction ? ' · réf. ' + x.transaction : ''}` : 'facture en attente'}</small></span>
+            {x.statut === 'declaree' ? <span className="a-btns"><button type="button" className="a-pill vert" onClick={() => confirmerPaiement(x)}>Confirmer</button><button type="button" className="a-pill rouge" onClick={() => refuserPaiement(x)}>Refuser</button></span>
+              : <button type="button" className="a-pill" onClick={() => ouvrirFiche(x.code)}>Voir</button>}</div>)}</div>}
+          {aVerifier?.some(x => x.statut === 'declaree') && <p className="a-pied g">Vérifie d'abord dans Fondeka que l'argent est arrivé avec la référence. Confirmer relance l'abonnement pour 1 mois.</p>}<Note t={msgV} /></section>
         <section className="a-carte"><div className="a-h"><h3>Derniers paiements</h3></div>{!payees.length ? <p className="a-vide">Aucun paiement reçu pour le moment.</p> : bureau ?
           <table className="a-table"><thead><tr><th>Date</th><th>Client</th><th>Type</th><th>Moyen</th><th className="n">Montant</th><th>État</th></tr></thead>
             <tbody>{payees.slice(0, 10).map(f => <tr key={f.id} onClick={() => ouvrirFiche(f.code)}><td>{new Date(f.payee_le || f.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</td><td><b>{f.nom}</b></td><td>{f.type === 'installation' ? 'Installation' : 'Mois'}</td><td>{f.operateur || 'Fondeka'}</td><td className="n"><b>{dollars(f.montant)}</b></td><td><span className="a-st paye">Reçu</span></td></tr>)}</tbody></table>
@@ -475,7 +491,7 @@ export default function Admin({ debut }) {
       </div>
       <div className="a-col">
         <section className="a-carte"><h3>Rappels de paiement</h3><ListeRappels max={4} /><p className="a-pied g">Le client reçoit son lien de paiement sur WhatsApp.</p></section>
-        <section className="a-carte"><h3>Moyens de paiement</h3><div className="a-faire">{[['Fondeka', 'Liens par montant', ['fondeka_install_10', 'fondeka_install_15', 'fondeka_install_20', 'fondeka_mensuel'].some(k => pp[k])], ['M-Pesa', 'Numéro de réception', pp.mpesa], ['Airtel Money', 'Numéro de réception', pp.airtel], ['Orange Money', 'Numéro de réception', pp.orange]].map(([n, s, ok]) =>
+        <section className="a-carte"><h3>Moyens de paiement</h3><div className="a-faire">{[['Fondeka', 'Liens par montant', Object.keys(pp).some(k => /^fondeka_/.test(k) && pp[k])], ['M-Pesa', 'Numéro de réception', pp.mpesa], ['Airtel Money', 'Numéro de réception', pp.airtel], ['Orange Money', 'Numéro de réception', pp.orange]].map(([n, s, ok]) =>
           <div key={n} className="a-fl"><span className="ico-k"><Icone n="carte" t={20} /></span><span className="t"><b>{n}</b><small>{s}</small></span><span className={'a-st ' + (ok ? 'paye' : 'attente')}>{ok ? 'Actif' : 'À régler'}</span></div>)}</div>
           <button type="button" className="a-plus" onClick={() => setVue('moyens')}><Icone n="parametres" t={17} />Régler les moyens de paiement</button></section>
       </div>
@@ -492,9 +508,16 @@ export default function Admin({ debut }) {
     </div>
   </div>;
 
+  // Prix d'abonnement : ceux de Mike, ceux des clients, et ceux qui ont déjà un lien
+  const prixMensuels = [...new Set([1, 4.9, 7.9, 8.9, 10, ...clients.map(c => Number(c.montant_mensuel)).filter(n => n > 0),
+    ...Object.keys(pp).filter(k => /^fondeka_mensuel_\d/.test(k)).map(k => Number(k.slice(16).replace('_', '.')))])].sort((a, b) => a - b);
   const ecranMoyens = <div className={'a-grille' + (bureau ? ' g-21' : '')}>
     <section className="a-carte"><h3>Liens Fondeka</h3><p className="muted">Un lien par montant, car le montant est fixé dans le lien. Un lien mis sur la fiche d'un client passe avant ces liens généraux.</p>
-      <div className="a-champs">{[['fondeka_install_10', 'Installation 10 $'], ['fondeka_install_15', 'Installation 15 $'], ['fondeka_install_20', 'Installation 20 $'], ['fondeka_mensuel', 'Abonnement mensuel 10 $']].map(([k, l]) =>
+      <h3 className="h2">Abonnement mensuel</h3><p className="muted">Une ligne par prix. Le client voit le bouton « Payer par lien » seulement si son prix a un lien.</p>
+      <div className="a-champs">{prixMensuels.map(m => { const k = cleMensuel(m); return <div key={k}><label>Abonnement {String(m).replace('.', ',')} $ <small>({clients.filter(c => Number(c.montant_mensuel) === m).length} client{clients.filter(c => Number(c.montant_mensuel) === m).length > 1 ? 's' : ''})</small></label>
+        <input value={pp[k] || ''} onChange={e => setPp({ ...pp, [k]: e.target.value })} placeholder="https://pay.fondeka.com/p/…" inputMode="url" /></div>; })}</div>
+      <h3 className="h2">Installation</h3>
+      <div className="a-champs">{[['fondeka_install_10', 'Installation 10 $'], ['fondeka_install_15', 'Installation 15 $'], ['fondeka_install_20', 'Installation 20 $']].map(([k, l]) =>
         <div key={k}><label>{l}</label><input value={pp[k] || ''} onChange={e => setPp({ ...pp, [k]: e.target.value })} placeholder="https://pay.fondeka.com/p/…" inputMode="url" /></div>)}</div>
       <h3 className="h2">Mobile Money (facultatif)</h3>
       <label>Nom qui s'affiche quand on te paie (comme sur la confirmation M-Pesa)</label><input value={pp.nom || ''} onChange={e => setPp({ ...pp, nom: e.target.value })} placeholder="ex : Michée Tambwe" />

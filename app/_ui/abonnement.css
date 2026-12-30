@@ -46,3 +46,11 @@
 .at-liens a{color:#0b8a5e;font-weight:700;font-size:14px;text-decoration:none}.at-liens button{background:none;border:0;color:#5d6680;font:500 14px 'DM Sans',sans-serif;cursor:pointer}
 .at-pied{text-align:center;font-size:12px;color:#5d6680;margin:12px 0 0}
 @media (min-width:700px){.at{max-width:none;align-items:center;padding-top:28px}.at>*{width:440px}.at-haut{border-radius:28px}}
+/* Paiement par le lien Fondeka */
+.at-ou{display:flex;align-items:center;gap:12px;margin:18px 0 14px;color:#5d6680;font-size:13px;font-weight:700}.at-ou::before,.at-ou::after{content:'';flex:1;height:1.5px;background:#e3e9f2}
+.at-par-lien{width:100%;height:50px;border-radius:16px;background:#fff;border:2px solid #5ee8b8;color:#00117a;display:flex;align-items:center;justify-content:center;gap:10px;font:700 15px 'DM Sans',sans-serif;cursor:pointer}.at-par-lien svg{color:#0b8a5e}.at-par-lien:hover{background:#eefcf6}
+.at-astuce{font-size:12.5px;color:#5d6680;margin:8px 2px 0;line-height:1.5}
+.at-lien{display:block;margin:14px auto 0;background:none;border:0;color:#0b8a5e;font:700 13.5px 'DM Sans',sans-serif;cursor:pointer}
+.at-horloge{background:#fff4e0;color:#e08a10;box-shadow:0 0 0 4px rgba(224,138,16,.18)}
+.at-carte .at-payer{margin-top:16px}
+.at-carte h2 button{margin-left:auto;background:none;border:0;color:#0b8a5e;font:700 13px 'DM Sans',sans-serif;cursor:pointer;padding:4px}
