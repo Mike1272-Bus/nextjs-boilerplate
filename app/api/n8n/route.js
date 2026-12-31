@@ -18,7 +18,7 @@ export async function POST(req) {
   try {
     const sb = db();
     const b = await req.json().catch(() => ({}));
-    const code = String(b.code || '').trim();
+    const code = String(b.code || '').trim().toUpperCase().replace(/\s+/g, ''); // code exact, jamais de motif (% _ *)
 
     if (b.action === 'clients') {
       const { data: ents } = await sb.from('entreprises').select('id,code,nom,whatsapp_patron,modules,abonnement_actif,abonnement_fin,created_at').order('created_at');
@@ -33,7 +33,7 @@ export async function POST(req) {
     }
 
     if (!code) return NextResponse.json({ ok: false, erreur: 'Code entreprise manquant.' }, { status: 400 });
-    const { data: e } = await sb.from('entreprises').select('id,abonnement_fin,installation_payee,installation_payee_le,frais_installation').ilike('code', code).single();
+    const { data: e } = await sb.from('entreprises').select('id,abonnement_fin,installation_payee,installation_payee_le,frais_installation').eq('code', code).single();
     if (!e) return NextResponse.json({ ok: false, erreur: 'Code entreprise inconnu.' }, { status: 404 });
 
     const maj = {};

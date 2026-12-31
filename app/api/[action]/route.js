@@ -54,8 +54,51 @@ const patron = u => { if (u.role !== 'patron') throw new Erreur('Réservé au re
 const txt = (v, max = 200) => String(v ?? '').trim().slice(0, max);
 const num = v => (v === '' || v === null || v === undefined || isNaN(Number(v))) ? null : Number(v);
 
+// ---------- Limite d'essais (connexion et clé admin) ----------
+// Les compteurs sont dans la table essais_connexion (empreintes seulement, jamais de PIN, de nom ni d'adresse en clair).
+const LIMITES = {
+  compte: { max: 5, fenetre: 15, blocage: 15 },   // 5 erreurs sur un même code + nom → 15 min
+  reseau: { max: 30, fenetre: 15, blocage: 15 },  // 30 erreurs en 15 min depuis le même réseau → 15 min (beaucoup de téléphones partagent une adresse)
+  admin: { max: 10, fenetre: 15, blocage: 60 }    // 10 erreurs de clé admin en 15 min → 1 heure
+};
+const MSG_CONNEXION = 'Code entreprise, nom ou code PIN incorrect.';
+const empreinte = v => crypto.createHash('sha256').update(String(v) + ':' + (process.env.SESSION_SECRET || '')).digest('hex').slice(0, 32);
+const adresseReseau = () => String(headers().get('x-forwarded-for') || headers().get('x-real-ip') || '').split(',')[0].trim();
+const empreinteReseau = () => empreinte(adresseReseau());
+const heureFr = d => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Lubumbashi' });
+const egalSecret = (a, b) => {
+  const x = crypto.createHash('sha256').update(String(a ?? '')).digest(), y = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(x, y);
+};
+// Si la table n'est pas encore installée, on laisse passer (et on le signale dans les journaux) pour ne jamais bloquer les clients.
+async function verifierBlocage(sb, cles, message) {
+  for (const cle of cles) {
+    const { data, error } = await sb.rpc('essai_bloque', { p_cle: cle });
+    if (error) { console.error('limite d\'essais indisponible :', error.message); return; }
+    if (data) throw new Erreur(`${message} Réessayez après ${heureFr(data)}.`, 429);
+  }
+}
+async function compterEchec(sb, cle, l) {
+  const { data, error } = await sb.rpc('essai_echec', { p_cle: cle, p_max: l.max, p_fenetre: l.fenetre, p_blocage: l.blocage });
+  if (error) { console.error('limite d\'essais indisponible :', error.message); return null; }
+  return data || null;
+}
+// Code entreprise tel qu'il est enregistré (majuscules, sans espaces). Recherche exacte, jamais de motif (% _ *).
+const codeEntreprise = v => txt(v, 40).toUpperCase().replace(/\s+/g, '');
+const memeNom = (a, b) => txt(a, 80).toLowerCase().replace(/\s+/g, ' ') === txt(b, 80).toLowerCase().replace(/\s+/g, ' ');
+const PIN_LEURRE = hashPin('000000');
+
 // ---------- Outils admin ----------
-const admin = b => { if (!process.env.ADMIN_KEY || b.admin_key !== process.env.ADMIN_KEY) throw new Erreur('Clé administrateur incorrecte.', 403); };
+async function admin(sb, b) {
+  const cle = 'admin:' + empreinteReseau();
+  await verifierBlocage(sb, [cle], 'Trop d\'essais avec la clé administrateur.');
+  const attendu = process.env.ADMIN_KEY || '';
+  if (!attendu || !egalSecret(b.admin_key, attendu)) {
+    const fin = await compterEchec(sb, cle, LIMITES.admin);
+    if (fin) throw new Erreur(`Trop d'essais avec la clé administrateur. Réessayez après ${heureFr(fin)}.`, 429);
+    throw new Erreur('Clé administrateur incorrecte.', 403);
+  }
+}
 const aujourdhui = () => new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10);
 const ajouterJours = (base, n) => { const d = new Date(base + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const avecEssai = e => ({ ...e, essai: enEssai(e), essai_debut: enEssai(e) ? e.installation_payee_le : null });
@@ -147,7 +190,7 @@ async function codeLibre(sb, nom) {
   const r = racineCode(nom);
   for (let i = 0; i < 12; i++) {
     const code = r + (i < 8 ? 2 + Math.floor(Math.random() * 8) : 10 + Math.floor(Math.random() * 90));
-    const { data } = await sb.from('entreprises').select('id').ilike('code', code).limit(1);
+    const { data } = await sb.from('entreprises').select('id').eq('code', code).limit(1);
     if (!data?.length) return code;
   }
   throw new Erreur('Impossible de créer le code pour le moment. Réessayez.', 500);
@@ -156,12 +199,26 @@ const dateFrCourte = d => d ? new Date(d + 'T12:00:00Z').toLocaleDateString('fr-
 
 const actions = {
   async login(sb, b) {
-    const { data: e, error: err } = await sb.from('entreprises').select('id,nom').ilike('code', txt(b.code, 40)).maybeSingle();
-    if (err) throw new Erreur('Base de données pas prête (' + (String(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/^https?:\/\//, '').split('.')[0]) + ') : ' + err.message, 500);
-    if (!e) throw new Erreur('Code entreprise inconnu.');
-    const { data: users } = await sb.from('utilisateurs').select('id,nom,pin_hash,actif').eq('entreprise_id', e.id).ilike('nom', txt(b.nom, 80));
-    const u = (users || []).find(x => x.actif && checkPin(b.pin, x.pin_hash));
-    if (!u) throw new Erreur('Nom ou code PIN incorrect.');
+    const code = codeEntreprise(b.code), nom = txt(b.nom, 80), pin = String(b.pin ?? '');
+    const cleCompte = 'compte:' + empreinte(code + '|' + nom.toLowerCase().replace(/\s+/g, ' '));
+    const cleReseau = 'reseau:' + empreinteReseau();
+    await verifierBlocage(sb, [cleCompte, cleReseau], 'Trop d\'essais de connexion.');
+    let u = null;
+    if (code && nom && /^\d{4,6}$/.test(pin)) {
+      const { data: e, error: err } = await sb.from('entreprises').select('id').eq('code', code).maybeSingle();
+      if (err) { console.error('login, base :', err.message); throw new Erreur('Erreur du serveur, réessayez.', 500); }
+      if (e) {
+        const { data: users } = await sb.from('utilisateurs').select('id,nom,pin_hash,actif').eq('entreprise_id', e.id);
+        u = (users || []).find(x => x.actif && memeNom(x.nom, nom) && checkPin(pin, x.pin_hash)) || null;
+      } else checkPin(pin, PIN_LEURRE); // même temps de réponse, que le code existe ou non
+    }
+    if (!u) {
+      const [f1, f2] = await Promise.all([compterEchec(sb, cleCompte, LIMITES.compte), compterEchec(sb, cleReseau, LIMITES.reseau)]);
+      const fin = f1 || f2;
+      if (fin) throw new Erreur(`Trop d'essais de connexion. Réessayez après ${heureFr(fin)}.`, 429);
+      throw new Erreur(MSG_CONNEXION);
+    }
+    await sb.rpc('essai_reussi', { p_cle: cleCompte }).then(({ error }) => { if (error) console.error('limite d\'essais indisponible :', error.message); });
     cookies().set(COOKIE, signSession({ uid: u.id }), { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 30 * 24 * 3600 });
     return {};
   },
@@ -660,7 +717,7 @@ const actions = {
 
   // ---------- Administration My automation ----------
   async admin_creer(sb, b) {
-    admin(b);
+    await admin(sb, b);
     const { id, uid, ...r } = await creerClient(sb, b);
     return r;
   },
@@ -698,16 +755,16 @@ const actions = {
     return { code, nom, responsable, essai_fin: fin, whatsapp_envoye };
   },
   async admin_lire(sb, b) {
-    admin(b);
-    const { data } = await sb.from('entreprises').select(CHAMPS_ADMIN).ilike('code', txt(b.code, 40)).single();
+    await admin(sb, b);
+    const { data } = await sb.from('entreprises').select(CHAMPS_ADMIN).eq('code', codeEntreprise(b.code)).single();
     if (!data) throw new Erreur('Code entreprise inconnu.');
     const { data: p } = await sb.from('utilisateurs').select('nom').eq('entreprise_id', data.id).eq('role', 'patron').order('created_at').limit(1);
     const { id, ...ent } = data;
     return { entreprise: { ...avecEssai(ent), patron_nom: p?.[0]?.nom || '' } };
   },
   async admin_modifier(sb, b) {
-    admin(b);
-    const { data: avant } = await sb.from('entreprises').select(CHAMPS_ADMIN).ilike('code', txt(b.code, 40)).maybeSingle();
+    await admin(sb, b);
+    const { data: avant } = await sb.from('entreprises').select(CHAMPS_ADMIN).eq('code', codeEntreprise(b.code)).maybeSingle();
     if (!avant) throw new Erreur('Code entreprise inconnu.');
     const maj = { ...champsPaiement(b) };
     if (couleurOk(b.couleur)) maj.couleur = b.couleur;
@@ -734,8 +791,8 @@ const actions = {
   },
   // Paiement Fondeka reçu → 1 clic : installation (active l'app + 30 jours) ou mois suivant (+30 jours)
   async admin_paiement(sb, b) {
-    admin(b);
-    const { data: e } = await sb.from('entreprises').select(CHAMPS_ADMIN).ilike('code', txt(b.code, 40)).single();
+    await admin(sb, b);
+    const { data: e } = await sb.from('entreprises').select(CHAMPS_ADMIN).eq('code', codeEntreprise(b.code)).single();
     if (!e) throw new Erreur('Code entreprise inconnu.');
     const type = b.type === 'installation' ? 'installation' : 'mensuel';
     // PIN : on ne garde que son empreinte, donc pour l'envoyer au client on peut le redéfinir ici
@@ -758,7 +815,7 @@ const actions = {
 
   // Paiement signalé mais introuvable dans Fondeka : la facture repasse « à payer », le client voit que sa référence n'a pas été trouvée
   async admin_facture_refuser(sb, b) {
-    admin(b);
+    await admin(sb, b);
     const id = txt(b.id, 40);
     const { data: f } = await sb.from('factures').select('id,statut').eq('id', id).maybeSingle();
     if (!f || f.statut !== 'declaree') throw new Erreur('Ce paiement n\'attend plus de confirmation.');
@@ -767,7 +824,7 @@ const actions = {
   },
   // Alerte email (à Mike seul) : état, ou envoi immédiat de l'alerte de demain pour tester
   async admin_alerte(sb, b) {
-    admin(b);
+    await admin(sb, b);
     if (!alerteActive()) return { active: false };
     if (!b.envoyer) return { active: true };
     return { active: true, ...(await envoyerAlerte(sb, { forcer: true })) };
@@ -775,7 +832,7 @@ const actions = {
 
   // Clients dont l'essai ou le mois se termine dans 2 jours ou moins, ou est terminé depuis 7 jours au plus
   async admin_rappels(sb, b) {
-    admin(b);
+    await admin(sb, b);
     const auj = aujourdhui();
     const { data } = await sb.from('entreprises').select(CHAMPS_ADMIN).eq('installation_payee', true)
       .gte('abonnement_fin', ajouterJours(auj, -7)).lte('abonnement_fin', ajouterJours(auj, 2)).order('abonnement_fin');
@@ -790,7 +847,7 @@ const actions = {
 
   // Vue d'ensemble de l'espace administrateur (lecture seule) : tous les clients, leurs chiffres, l'argent encaissé
   async admin_vue(sb, b) {
-    admin(b);
+    await admin(sb, b);
     const { data: ents, error } = await sb.from('entreprises').select(CHAMPS_ADMIN + ',modules,created_at').order('created_at', { ascending: false }).limit(500);
     if (error) throw new Erreur(error.message);
     const liste = ents || [];
@@ -816,8 +873,8 @@ const actions = {
   },
   // Ventes des 7 derniers jours d'un client (nombre par jour), pour sa fiche
   async admin_ventes7(sb, b) {
-    admin(b);
-    const { data: e } = await sb.from('entreprises').select('id').ilike('code', txt(b.code, 40)).maybeSingle();
+    await admin(sb, b);
+    const { data: e } = await sb.from('entreprises').select('id').eq('code', codeEntreprise(b.code)).maybeSingle();
     if (!e) throw new Erreur('Code entreprise inconnu.');
     const debut = ajouterJours(aujourdhui(), -6);
     const { data } = await sb.from('mouvements').select('created_at').eq('entreprise_id', e.id).eq('type', 'vente').gte('created_at', debut + 'T00:00:00+02:00').limit(5000);
@@ -829,7 +886,7 @@ const actions = {
 
   // Tableau de bord des essais gratuits : lecture seule de la vue cs_essais (réservée à service_role)
   async admin_essais(sb, b) {
-    admin(b);
+    await admin(sb, b);
     const { data, error } = await sb.from('cs_essais').select('code,nom,whatsapp_patron,debut,fin_prevue,statut_effectif,jour_essai,jours_restants,'
       + 'jours_prolongation,raison_prolongation,nb_articles,ventes_valides,jours_actifs,nb_vendeurs,derniere_activite,jours_sans_activite,active,niveau,'
       + 'whatsapp_envoyes,whatsapp_echecs');
@@ -864,18 +921,18 @@ const actions = {
     return { id: data.id };
   },
   async admin_inscriptions(sb, b) {
-    admin(b);
+    await admin(sb, b);
     const { data } = await sb.from('inscriptions').select('id,donnees,statut,created_at').eq('statut', 'nouvelle').order('created_at', { ascending: false }).limit(30);
     return { inscriptions: data || [] };
   },
   async admin_inscription_refuser(sb, b) {
-    admin(b);
+    await admin(sb, b);
     await sb.from('inscriptions').update({ statut: 'refusee' }).eq('id', txt(b.id, 40));
     return {};
   },
   // Crée tout le client d'un coup à partir du formulaire : entreprise, boutiques, responsable, vendeurs, articles, stocks, clientes
   async admin_inscription_valider(sb, b) {
-    admin(b);
+    await admin(sb, b);
     const { data: ins } = await sb.from('inscriptions').select('id,donnees,statut').eq('id', txt(b.id, 40)).single();
     if (!ins || ins.statut !== 'nouvelle') throw new Erreur('Inscription introuvable ou déjà traitée.');
     const d = ins.donnees;
@@ -912,20 +969,20 @@ const actions = {
 
   // ---------- Factures (page publique /payer/<id>) ----------
   async admin_facture_creer(sb, b) {
-    admin(b);
-    const { data: e } = await sb.from('entreprises').select(CHAMPS_ADMIN).ilike('code', txt(b.code, 40)).single();
+    await admin(sb, b);
+    const { data: e } = await sb.from('entreprises').select(CHAMPS_ADMIN).eq('code', codeEntreprise(b.code)).single();
     if (!e) throw new Erreur('Code entreprise inconnu.');
     return creerFacture(sb, e, b.type === 'installation' ? 'installation' : 'mensuel');
   },
   async admin_factures(sb, b) {
-    admin(b);
+    await admin(sb, b);
     const { data } = await sb.from('factures').select('id,numero,type,libelle,montant,statut,operateur,transaction,telephone,declaree_le,created_at,entreprises(code,nom)')
       .in('statut', ['declaree', 'en_attente']).order('created_at', { ascending: false }).limit(50);
     return { factures: (data || []).map(f => ({ ...f, numero: numFacture(f), code: f.entreprises?.code, nom: f.entreprises?.nom })) };
   },
-  async admin_parametres_lire(sb, b) { admin(b); return { paiement: await lireParametres(sb) }; },
+  async admin_parametres_lire(sb, b) { await admin(sb, b); return { paiement: await lireParametres(sb) }; },
   async admin_parametres_ecrire(sb, b) {
-    admin(b);
+    await admin(sb, b);
     const v = { nom: txt(b.nom, 80), whatsapp: normTel(b.whatsapp) || '' };
     for (const o of OPERATEURS) v[o] = txt(b[o], 20);
     // Liens Fondeka (un par montant, car le montant est fixé dans le lien)
