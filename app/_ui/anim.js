@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { m, AnimatePresence, LazyMotion, domMax, MotionConfig, animate, useReducedMotion } from 'motion/react';
+import { m, AnimatePresence, LazyMotion, domMax, MotionConfig, animate, useReducedMotion, useDragControls } from 'motion/react';
 import { Icone } from './icones';
 
 const RESSORT = { type: 'spring', stiffness: 420, damping: 36, mass: .9 };
@@ -24,15 +24,19 @@ export function Ecran({ id, sens = 1, children }) {
 }
 
 // Fenêtre qui monte du bas ; on la ferme en touchant le fond ou en la tirant vers le bas
+// Le glissement vers le bas pour fermer part seulement de la poignée du haut :
+// sinon, sur téléphone, la feuille ne défile plus et le bas (bouton « Enregistrer ») reste caché.
 export function Feuille({ onClose, children }) {
+  const poignee = useDragControls();
   return (
     <AnimatePresence>
       {children && (
         <m.div key="fond" className="modal" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: .2 }}>
           <m.div className="sheet" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}
             initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={RESSORT}
-            drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: .6 }}
+            drag="y" dragListener={false} dragControls={poignee} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: .6 }}
             onDragEnd={(_, i) => { if (i.offset.y > 110 || i.velocity.y > 600) onClose(); }}>
+            <div className="poignee" onPointerDown={e => poignee.start(e)} aria-hidden="true" />
             {children}
           </m.div>
         </m.div>

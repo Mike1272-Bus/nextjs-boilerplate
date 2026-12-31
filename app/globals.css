@@ -822,3 +822,11 @@ kbd{font:700 12.5px 'DM Sans';background:#fff;border-radius:7px;padding:3px 9px;
 .info-co{display:flex;gap:9px;align-items:flex-start;background:#eaf4fe;color:#1a4fa8;border-radius:16px;padding:12px 14px;font-size:14px;font-weight:600;margin:12px 0 2px;line-height:1.35}
 .info-co svg{flex:none;margin-top:1px}
 .login .haut .points svg{color:var(--menthe)}
+
+/* Feuilles (fiche article, etc.) : le contenu défile au doigt ; on ferme en tirant la poignée du haut.
+   Fiche article : « Enregistrer » reste collé en bas de la feuille, toujours visible (31/12) */
+.sheet::before{display:none}
+.sheet{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.poignee{position:sticky;top:-10px;z-index:3;margin:-10px -18px 6px;padding:12px 0 14px;touch-action:none;cursor:grab;background:var(--surface);border-radius:30px 30px 0 0}
+.poignee::before{content:'';display:block;width:46px;height:5px;border-radius:9px;background:#d5deec;margin:0 auto}
+.pied-fiche{position:sticky;bottom:calc(-20px - env(safe-area-inset-bottom));z-index:3;margin:16px -18px calc(-20px - env(safe-area-inset-bottom));padding:12px 18px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(255,255,255,0),#fff 22%)}
