@@ -66,7 +66,7 @@ export function FicheArticle({ me, f, setF, articles, bq, notif, recharger }) {
             <div><label>Heure</label><input type="time" value={x.heure} onChange={e => setRn(b.id, 'heure', e.target.value || '08:00')} /></div></div>}
         </div>); })}
     </div>
-    <div style={{ height: 16 }} /><button className="btn" disabled={busy} onClick={save}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
+    <div className="pied-fiche"><button className="btn" disabled={busy} onClick={save}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button></div>
     {f.id && <><div style={{ height: 10 }} /><button className="btn rouge" onClick={del}>Retirer l'article</button></>}
   </>}</Feuille>;
 }
