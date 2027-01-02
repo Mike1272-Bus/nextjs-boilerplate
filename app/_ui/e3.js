@@ -8,7 +8,7 @@ import { Icone } from './icones';
 import { useBureau } from './bureau';
 import { Jauges } from './suivi';
 import { ParametresSupervision } from './supervision';
-import { ReglagesWhatsApp, LogoWhatsApp } from './optionwa';
+import { ReglagesWhatsApp, LogoWhatsApp, TuileWhatsApp } from './optionwa';
 function Clients({ me, notif, retour, ouvrir }) {
   const bureau = useBureau();
   const [list, setList] = useState(null); const [f, setF] = useState(null); const [q, setQ] = useState(''); const [ray, setRay] = useState('Tous');
@@ -144,7 +144,7 @@ function Parametres({ me, notif, retour, recharger, rechargerSup }) {
     <div className="page param-p">
       <div className="param-g">
         {(bureau || !sec) && <div className="col-g"><nav className="card nav-reg">{NAV.map(([g, items]) => <div key={g}><div className="gt">{g}</div>
-          {items.map(([k, ic, t, v]) => <button key={k} className={actif === k ? 'on' : ''} onClick={() => setSec(k)}><span className="ic3" style={{ width: 34, height: 34 }}><Icone n={ic} t={18} /></span><span className="t">{t}</span>{v !== '' && <small>{v}</small>}<Icone n="chevron" t={16} className="chev" /></button>)}</div>)}</nav>
+          {items.map(([k, ic, t, v]) => <button key={k} className={actif === k ? 'on' : ''} onClick={() => setSec(k)}>{k === 'rapport' ? <TuileWhatsApp t={34} /> : <span className="ic3" style={{ width: 34, height: 34 }}><Icone n={ic} t={18} /></span>}<span className="t">{t}</span>{v !== '' && <small>{v}</small>}<Icone n="chevron" t={16} className="chev" /></button>)}</div>)}</nav>
           <div className="card astuce"><h2><span className="ic3"><Icone n="whatsapp" t={18} /></span>Besoin d'aide pour régler Hermes ?</h2><p>On peut le faire avec vous, en appel vidéo.</p><a className="btn petit" style={{ marginTop: 10, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 8, width: 'auto', padding: '0 16px' }} href="https://wa.me/243831710181?text=Bonjour%2C%20j%27ai%20besoin%20d%27aide%20pour%20r%C3%A9gler%20Hermes" target="_blank" rel="noreferrer"><Icone n="whatsapp" t={18} />Écrire sur WhatsApp</a></div></div>}
         {actif && <div className="col-d">{sections[actif]}
           {bureau && <div className="card"><h2>Votre compte en bref</h2><div className="bref">

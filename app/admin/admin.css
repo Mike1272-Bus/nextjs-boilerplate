@@ -205,3 +205,10 @@
 .a-inter i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
 .a-inter.on{background:#5ee8b8}.a-inter.on i{left:23px}
 .a-inter:focus-visible{outline:2px solid #1f4fe0;outline-offset:2px}
+
+/* Fiche client : bas de page (camembert + chiffres clés) */
+.a-bref-g{display:grid;grid-template-columns:1fr;gap:14px;margin-top:6px}
+.a-quatre{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.a-quatre>div{background:#f2f6fb;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column}
+.a-quatre b{font:800 22px 'Outfit','DM Sans',sans-serif}.a-quatre small{font-size:12.5px;color:var(--gris)}
+@media (min-width:1024px){.a-bref-g{grid-template-columns:1.3fr 1fr;align-items:center}.a-col>.a-carte.a-bref{flex:1}}

@@ -64,6 +64,26 @@ const cleMensuel = m => Number(m) === 10 ? 'fondeka_mensuel' : 'fondeka_mensuel_
 const VIDE = { code: '', couleur: '#3b4fe4', couleur2: '#5667e7', abonnement_actif: true, abonnement_fin: '', frais_installation: 15, montant_mensuel: 10, lien_paiement_installation: '', lien_paiement_mensuel: '' };
 
 // Espace administrateur Hermes (refonte bleu Hermes) : partagé par /admin et /admin/essais
+// Fiche client : camembert de ce qu'il paie chaque mois + ses chiffres clés (remplit le bas de la fiche sans grand graphique)
+function BrefFiche({ ent, cl }) {
+  const base = Number(ent.montant_mensuel ?? 10), opt = ent.option_whatsapp ? Number(ent.option_whatsapp_prix ?? 1) : 0, tot = base + opt;
+  const parts = [['Abonnement Hermes', base, '#1f62d8'], ['Compte rendu WhatsApp', opt, '#25D366']];
+  const pt = f => [60 + 46 * Math.sin(2 * Math.PI * f), 60 - 46 * Math.cos(2 * Math.PI * f)];
+  let a = 0;
+  const arcs = parts.filter(x => x[1] > 0).map(([n, v, c]) => { const d0 = a; a += v / Math.max(tot, 1); return [n, c, d0, a]; });
+  const euro = n => `${Math.round(n * 100) / 100} $`;
+  const tuiles = [['Articles', cl?.nb_articles], ['Ventes', cl?.nb_ventes], ['Boutiques', cl?.nb_boutiques], ['Vendeurs', cl?.nb_vendeurs]];
+  return <section className="a-carte a-bref"><h3>Ce qu'il paie chaque mois</h3>
+    <div className="a-bref-g">
+      <div className="a-anneau"><svg viewBox="0 0 120 120" aria-hidden="true">{arcs.map(([n, c, d0, d1]) => {
+        if (d1 - d0 >= 0.999) return <circle key={n} cx="60" cy="60" r="46" fill="none" stroke={c} strokeWidth="18" />;
+        const [x0, y0] = pt(d0), [x1, y1] = pt(d1); return <path key={n} d={`M${x0} ${y0} A46 46 0 ${d1 - d0 > .5 ? 1 : 0} 1 ${x1} ${y1}`} fill="none" stroke={c} strokeWidth="18" />; })}</svg>
+        <div className="a-anneau-c"><b>{euro(tot)}</b><small>par mois</small></div>
+        <ul>{parts.map(([n, v, c]) => <li key={n}><i style={{ background: c }} />{n}<b>{n.startsWith('Compte') && !ent.option_whatsapp ? 'Non' : (n.startsWith('Compte') ? '+' : '') + euro(v)}</b></li>)}</ul></div>
+      <div className="a-quatre">{tuiles.map(([t, v]) => <div key={t}><b>{v ?? '–'}</b><small>{t}</small></div>)}</div>
+    </div></section>;
+}
+
 export default function Admin({ debut }) {
   const [cle, setCle] = useState('');
   const [f, setF] = useState({ code: '', nom: '', patron_nom: '', patron_pin: '', whatsapp: '', boutiques: 'Boutique 1', modules: ['stock', 'arrivage'], couleur: '#3b4fe4', couleur2: '#5667e7', abonnement_fin: '',
@@ -595,7 +615,8 @@ export default function Admin({ debut }) {
           {envoi === 'mensuel' && <a className="btn sec" href={wa(ent.whatsapp_patron, MSG.moisRecu(ent, recu))} target="_blank" rel="noreferrer"><Icone n="whatsapp" t={18} />Envoyer la confirmation</a>}
         </>}
       </section>
-      {v7 && <section className="a-carte"><h3>Ventes des 7 jours</h3><Barres valeurs={v7.ventes} etiquettes={v7.jours.map(j => new Date(j + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short' }).slice(0, 3))} fort={6} format={v => v} haut={130} /></section>}
+      {v7 && <section className="a-carte"><div className="a-h"><h3>Ventes des 7 jours</h3><span className="a-tag">{v7.ventes.reduce((a, b) => a + b, 0)} ventes</span></div><Barres valeurs={v7.ventes} etiquettes={v7.jours.map(j => new Date(j + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short' }).slice(0, 3))} fort={6} format={v => v} haut={150} /></section>}
+      <BrefFiche ent={ent} cl={(d?.clients || []).find(c => c.code === ent.code)} />
     </div>
     <form className="a-carte" onSubmit={modifier}><h3>Modifier {ent.nom}</h3>
       <label>Abonnement</label><div className="a-chips p">{[[true, 'Actif'], [false, 'Suspendu']].map(([v, l]) => <button type="button" key={l} className={m.abonnement_actif === v ? 'on' : ''} onClick={() => setM({ ...m, abonnement_actif: v })}>{l}</button>)}</div>
