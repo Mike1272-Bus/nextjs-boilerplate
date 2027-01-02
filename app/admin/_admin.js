@@ -73,6 +73,7 @@ function BrefFiche({ ent, cl }) {
   const arcs = parts.filter(x => x[1] > 0).map(([n, v, c]) => { const d0 = a; a += v / Math.max(tot, 1); return [n, c, d0, a]; });
   const euro = n => `${Math.round(n * 100) / 100} $`;
   const tuiles = [['Articles', cl?.nb_articles], ['Ventes', cl?.nb_ventes], ['Boutiques', cl?.nb_boutiques], ['Vendeurs', cl?.nb_vendeurs]];
+  const jours = ent.abonnement_fin ? Math.round((new Date(ent.abonnement_fin + 'T12:00:00Z') - new Date(jourJ(0) + 'T12:00:00Z')) / 864e5) : null;
   return <section className="a-carte a-bref"><h3>Ce qu'il paie chaque mois</h3>
     <div className="a-bref-g">
       <div className="a-anneau"><svg viewBox="0 0 120 120" aria-hidden="true">{arcs.map(([n, c, d0, d1]) => {
@@ -80,8 +81,11 @@ function BrefFiche({ ent, cl }) {
         const [x0, y0] = pt(d0), [x1, y1] = pt(d1); return <path key={n} d={`M${x0} ${y0} A46 46 0 ${d1 - d0 > .5 ? 1 : 0} 1 ${x1} ${y1}`} fill="none" stroke={c} strokeWidth="18" />; })}</svg>
         <div className="a-anneau-c"><b>{euro(tot)}</b><small>par mois</small></div>
         <ul>{parts.map(([n, v, c]) => <li key={n}><i style={{ background: c }} />{n}<b>{n.startsWith('Compte') && !ent.option_whatsapp ? 'Non' : (n.startsWith('Compte') ? '+' : '') + euro(v)}</b></li>)}</ul></div>
-      <div className="a-quatre">{tuiles.map(([t, v]) => <div key={t}><b>{v ?? '–'}</b><small>{t}</small></div>)}</div>
-    </div></section>;
+    </div>
+    <div className="a-quatre">{tuiles.map(([t, v]) => <div key={t}><b>{v ?? '–'}</b><small>{t}</small></div>)}</div>
+    {jours != null && <div className="a-proch"><div className="a-proch-t"><span>Prochain paiement</span><b>{new Date(ent.abonnement_fin + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} · {jours > 0 ? `dans ${jours} jour${jours > 1 ? 's' : ''}` : jours === 0 ? 'aujourd\'hui' : `en retard de ${-jours} jour${-jours > 1 ? 's' : ''}`}</b></div>
+      <span className="jauge-d"><i style={{ width: `${Math.max(3, Math.min(100, (30 - Math.max(0, jours)) / 30 * 100))}%` }} /></span></div>}
+  </section>;
 }
 
 export default function Admin({ debut }) {
