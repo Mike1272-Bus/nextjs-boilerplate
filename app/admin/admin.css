@@ -196,3 +196,12 @@
 @media (min-width:1024px){.a-panneau .barres-h{flex:1;min-height:130px;height:auto!important}}
 /* Paiements à confirmer : Confirmer (menthe) / Refuser */
 .a-btns{display:flex;gap:6px;flex:none}.a-pill.rouge{background:#fff;color:#c22a2f;border:1.5px solid #f1d4d5}
+
+/* Option compte rendu WhatsApp */
+.a-owa{display:inline-flex;align-items:center;gap:7px;font-weight:600;color:#0a7a45}
+.a-owa-bloc{display:flex;align-items:center;gap:12px;background:#f3f6fb;border-radius:16px;padding:10px 12px;margin:12px 0}
+.a-owa-bloc .t{flex:1;min-width:0}.a-owa-bloc b{display:block;font-size:14.5px}.a-owa-bloc small{color:#5d626e;font-size:12.5px}
+.a-inter{flex:none;width:48px;height:28px;border-radius:14px;border:0;background:#d6deec;position:relative;cursor:pointer;transition:background .15s}
+.a-inter i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
+.a-inter.on{background:#5ee8b8}.a-inter.on i{left:23px}
+.a-inter:focus-visible{outline:2px solid #1f4fe0;outline-offset:2px}

@@ -6,6 +6,7 @@ import { Feuille } from './anim';
 import { Icone, Icone3D } from './icones';
 import { useBureau } from './bureau';
 import { PhotoArticle } from './stock';
+import { BandeWhatsApp, LogoWhatsApp } from './optionwa';
 
 // Petit graphique en barres (la dernière ou la plus haute est mise en avant)
 export function Barres({ valeurs, etiquettes, fort, format, haut = 150 }) {
@@ -102,13 +103,14 @@ export function Historique({ me, notif, retour }) {
 }
 
 // ---------- Compte rendu ----------
-export function Rapport({ me, notif, retour }) {
+export function Rapport({ me, notif, retour, recharger }) {
   const bureau = useBureau();
-  const [periode, setPeriode] = useState('jour'); const [r, setR] = useState(null); const [t, setT] = useState(null);
+  const [periode, setPeriode] = useState('jour'); const [r, setR] = useState(null); const [t, setT] = useState(null); const [texte, setTexte] = useState('');
   const d = me.entreprise.devise;
-  useEffect(() => { setR(null); api('rapport', { periode }).then(j => setR(j.rapport)).catch(e => notif(e.message, 1)); }, [periode, notif]);
+  useEffect(() => { setR(null); api('rapport', { periode }).then(j => { setR(j.rapport); setTexte(j.texte || ''); }).catch(e => notif(e.message, 1)); }, [periode, notif]);
   useEffect(() => { api('tableau').then(setT).catch(() => {}); }, []);
-  const envoyer = async () => { try { const j = await api('rapport_envoyer', { periode }); notif(j.envoye ? 'Compte rendu envoyé sur WhatsApp' : 'WhatsApp n\'est pas encore activé : utilisez « PDF ».', !j.envoye); } catch (e) { notif(e.message, 1); } };
+  // Partager soi-même le compte rendu sur WhatsApp : gratuit, ouvre WhatsApp avec le texte prêt
+  const partager = () => { if (texte) window.open('https://wa.me/?text=' + encodeURIComponent(texte), '_blank', 'noopener'); };
   const libP = periode === 'jour' ? 'du jour' : periode === 'mois' ? 'des 30 derniers jours' : 'des 7 derniers jours';
   const evol = periode === 'jour' && t?.hier?.total ? Math.round((t.aujourdhui.total - t.hier.total) / t.hier.total * 100) : null;
   const ph = id => r?.photos?.[id];
@@ -118,7 +120,7 @@ export function Rapport({ me, notif, retour }) {
     <div className="page cr-p">
       <p className="sous-titre-page">{me.entreprise.nom} · {new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
       <div className="barre-outils noprint"><div className="tabs"><button className={periode === 'jour' ? 'on' : ''} onClick={() => setPeriode('jour')}>Aujourd'hui</button><button className={periode === 'semaine' ? 'on' : ''} onClick={() => setPeriode('semaine')}>7 jours</button><button className={periode === 'mois' ? 'on' : ''} onClick={() => setPeriode('mois')}>30 jours</button></div>
-        <span className="outils-d"><button className="btn sec petit" onClick={() => window.print()}><Icone n="rapport" t={18} />{bureau ? 'Enregistrer en PDF' : 'PDF'}</button><button className="btn petit" onClick={envoyer}><Icone n="whatsapp" t={18} />{bureau ? 'Envoyer sur WhatsApp' : 'WhatsApp'}</button></span></div>
+        <span className="outils-d"><button className="btn sec petit" onClick={() => window.print()}><Icone n="rapport" t={18} />{bureau ? 'Enregistrer en PDF' : 'PDF'}</button><button className="btn sec petit" onClick={partager} disabled={!texte}><LogoWhatsApp t={19} />Envoyer sur WhatsApp</button></span></div>
       {!r ? <div className="squelette" style={{ height: 300 }} /> : <>
         <div className="kpis-cr">
           <div className="kpi-cr fonce"><span className="l"><span className="ic3"><Icone n="argent" t={18} /></span>Total des ventes</span><b>{money(r.total, d)}</b><small>{evol !== null ? <><em>{evol >= 0 ? '+' : ''}{evol} %</em> par rapport à hier</> : `ventes ${libP}`}</small></div>
@@ -126,6 +128,7 @@ export function Rapport({ me, notif, retour }) {
           <div className="kpi-cr"><span className="l"><span className="ic3 ok"><Icone n="hausse" t={18} /></span>Bénéfice estimé</span><b>{r.benefice != null ? money(r.benefice, d) : '—'}</b><small>{r.benefice != null ? 'prix de vente moins prix d\'achat' : 'ajoutez les prix d\'achat'}</small></div>
           <div className="kpi-cr"><span className="l"><span className="ic3 att"><Icone n="alerte" t={18} /></span>À commander</span><b className="orange">{r.bas.length}</b><small>{nbRupt ? `dont ${nbRupt} en rupture` : 'aucune rupture'}</small></div>
         </div>
+        {me.user?.role === 'patron' && <BandeWhatsApp me={me} notif={notif} recharger={recharger} />}
         <div className="trois-col">
           <div className="card"><h2>Par boutique</h2><Jauges lignes={r.parBoutique.map(b => [b.nom, b.total, money(b.total, d)])} />
             {r.serveurs?.length > 0 && <><h2 style={{ marginTop: 14 }}>Classement des vendeurs</h2>{r.serveurs.map((v, i) => <div key={v.id} className="rk"><span className={'n' + (i === 0 && v.total > 0 ? ' or' : '')}>{i + 1}</span><div className="t"><b>{v.nom}</b><small>{v.ventes} vente(s) · {v.nb} article(s)</small></div><b>{money(v.total, d)}</b></div>)}</>}</div>

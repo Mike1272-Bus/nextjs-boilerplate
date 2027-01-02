@@ -57,3 +57,43 @@
 .verrou-emp{margin-top:44px;width:150px;height:150px;border-radius:50%;border:0;background:#fff;color:var(--bleu);display:grid;place-items:center;box-shadow:0 0 0 14px rgba(0,25,221,.06),0 0 0 30px rgba(0,25,221,.035)}
 .verrou-msg{margin-top:40px;font-size:17px}.verrou-msg2{color:var(--gris);font-size:14.5px;margin-top:4px}
 .verrou-pin{position:absolute;bottom:calc(40px + env(safe-area-inset-bottom));border:0;background:none;color:var(--bleu);font-weight:700;font-size:16px}
+
+/* ---------- Option « Compte rendu WhatsApp » (écran verrouillé + reçu) ---------- */
+.owa-section{display:flex;flex-direction:column;gap:14px}
+.owa-tuile{display:inline-grid;place-items:center;background:#25D366;flex:none}
+.owa-btn{width:100%;min-height:52px;border:0;border-radius:999px;background:#25D366;color:#fff;font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 20px;transition:transform .12s var(--ease)}
+.owa-btn:active{transform:scale(.98)}.owa-btn:disabled{opacity:.6}
+.owa-btn.petit{width:auto;min-height:42px;font-size:15px;padding:0 16px;gap:8px}
+.owa-lien{display:block;width:100%;margin-top:12px;border:0;background:none;font-weight:600;font-size:14.5px;color:var(--gris);text-align:center;padding:8px}
+.owa-lien.rouge{color:var(--rouge);margin-top:6px}
+.owa-pill{display:inline-flex;align-items:center;height:26px;padding:0 11px;border-radius:999px;background:#dcfbe8;color:#0a7a45;font-weight:700;font-size:12.5px}
+.owa-verrou{position:relative;border-radius:26px;padding:20px 14px 14px;color:#fff;text-align:center;overflow:hidden;
+  background:linear-gradient(180deg,#162c8c 0%,#2f78ef 58%,#5ee8b8 100%);box-shadow:var(--ombre-haute)}
+.owa-date{display:block;font-size:14px;font-weight:500;opacity:.85;text-transform:capitalize}
+.owa-heure{display:block;font-family:'Outfit','DM Sans',system-ui,sans-serif;font-weight:800;font-size:64px;line-height:1.05;letter-spacing:-.02em;margin:2px 0 16px}
+.owa-notif{background:rgba(246,248,252,.96);color:var(--encre);border-radius:20px;padding:12px 14px 14px;text-align:left}
+.owa-notif-h{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--gris);margin-bottom:6px}
+.owa-notif-h small{margin-left:auto;font-size:12px}
+.owa-notif b{display:block;font-size:15px;margin:0 0 2px}
+.owa-notif p{font-size:14px;line-height:1.38}
+.owa-accroche{font-family:'Outfit','DM Sans',system-ui,sans-serif;font-weight:800;font-size:21px;line-height:1.2;letter-spacing:-.01em;color:var(--encre);padding:2px 2px 0}
+.owa-carte{display:flex;flex-direction:column}
+.owa-l{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0}
+.owa-l b{display:block;font-size:15.5px}.owa-l small{color:var(--gris);font-size:13px}
+.owa-l>span{font-weight:700;font-size:15.5px}
+.owa-l.total{border-top:2px solid var(--encre);margin:4px 0 14px;padding-top:14px}
+.owa-l.total strong{font-family:'Outfit','DM Sans',system-ui,sans-serif;font-weight:800;font-size:30px;letter-spacing:-.01em}
+.owa-actif{display:flex;align-items:center;gap:14px}
+.owa-actif h2{margin-bottom:6px}
+.owa-bande{display:flex;align-items:center;gap:12px;margin:14px 0}
+.owa-bande .t{flex:1;min-width:0}.owa-bande b{display:block;font-size:15px}.owa-bande small{color:var(--gris);font-size:13px}
+.owa-feuille h2{font-size:20px;margin-bottom:2px}
+.owa-ligne-t{display:flex;align-items:center;gap:14px;margin-bottom:14px}.owa-ligne-t small{color:var(--gris)}
+.owa-recu{background:var(--fond);border-radius:var(--r-m);padding:6px 14px;margin:14px 0 10px}
+.owa-recu>div{display:flex;justify-content:space-between;gap:10px;padding:9px 0;font-size:14.5px}
+.owa-recu .tot{border-top:1px solid var(--ligne);font-weight:700}
+.owa-recu .tot b{font-family:'Outfit','DM Sans',system-ui,sans-serif;font-weight:800;font-size:19px}
+.owa-feuille .muted{margin-bottom:14px;font-size:13.5px}
+@media (min-width:1024px){.owa-section{max-width:560px}}
+.owa-bande b{font-family:'Outfit','DM Sans',system-ui,sans-serif;font-weight:800;font-size:16px;letter-spacing:-.01em}
+.owa-activer{flex:none;min-height:40px;padding:0 18px;border-radius:999px;border:1.5px solid #c8d4e8;background:#fff;color:var(--bleu);font-weight:700;font-size:15px}

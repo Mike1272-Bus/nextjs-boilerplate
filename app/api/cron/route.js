@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { db, construireRapport, texteRapport, envoyerWhatsApp, notifierN8n, abonnementValide } from '../../../lib/server';
+import { db, construireRapport, texteRapport, envoyerWhatsApp, notifierN8n, abonnementValide, prixMensuel, modeleRapport, parametresRapport } from '../../../lib/server';
 import { creerFacture, lienFacture, suivreFondeka } from '../../../lib/paiement';
 import { fondekaActif } from '../../../lib/fondeka';
 import { envoyerAlerte } from '../../../lib/alerte';
@@ -21,7 +21,7 @@ export async function GET(req) {
     // Suivi de l'abonnement envoyé chaque soir à n8n (relances de paiement)
     // Installation pas encore payée : Mike gère lui-même, pas de relance automatique
     if (e.installation_payee === false) continue;
-    const paiement = { montant: e.montant_mensuel ?? 10, devise: '$', lien_paiement: e.lien_paiement_mensuel || null };
+    const paiement = { montant: prixMensuel(e), devise: '$', lien_paiement: e.lien_paiement_mensuel || null };
     if (!abonnementValide(e)) { await notifierN8n('abonnement_expire', e, { fin: e.abonnement_fin, ...paiement }); continue; }
     if (e.abonnement_fin) {
       const jours = Math.round((new Date(e.abonnement_fin) - new Date(auj)) / 864e5);
@@ -37,14 +37,17 @@ export async function GET(req) {
         await envoyerWhatsApp(e.whatsapp_patron, t, { entreprise_id: e.id, sujet: essai ? `rappel_essai_j${jours}` : `rappel_abonnement_j${jours}` });
       }
     }
-    if (!(e.modules || []).includes('stock') || (!e.whatsapp_patron && !pushActif())) continue;
+    // Compte rendu sur WhatsApp seulement avec l'option payante ; sinon, alerte sur le téléphone (app des stores) si possible
+    const viaWhatsapp = !!(e.option_whatsapp && e.whatsapp_patron);
+    if (!(e.modules || []).includes('stock') || (!viaWhatsapp && !pushActif())) continue;
     const periodes = [];
     if (e.rapport === 'soir' || e.rapport === 'les_deux') periodes.push('jour');
     if ((e.rapport === 'semaine' || e.rapport === 'les_deux') && samedi) periodes.push('semaine');
     for (const p of periodes) {
       const r = await construireRapport(sb, e, p);
       await notifierN8n('rapport', e, { periode: p, rapport: r, texte: texteRapport(e, r) });
-      const res = await envoyerWhatsApp(e.whatsapp_patron, texteRapport(e, r), { entreprise_id: e.id, sujet: `rapport_${p}` });
+      const modele = viaWhatsapp && modeleRapport() ? { nom: modeleRapport(), langue: 'fr', parametres: parametresRapport(e, r) } : null;
+      const res = await envoyerWhatsApp(viaWhatsapp ? e.whatsapp_patron : null, texteRapport(e, r), { entreprise_id: e.id, sujet: `rapport_${p}`, pushSeul: !viaWhatsapp }, modele);
       if (res.ok) envoyes++;
     }
   }

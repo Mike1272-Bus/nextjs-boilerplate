@@ -8,6 +8,7 @@ import { Icone } from './icones';
 import { useBureau } from './bureau';
 import { Jauges } from './suivi';
 import { ParametresSupervision } from './supervision';
+import { ReglagesWhatsApp, LogoWhatsApp } from './optionwa';
 function Clients({ me, notif, retour, ouvrir }) {
   const bureau = useBureau();
   const [list, setList] = useState(null); const [f, setF] = useState(null); const [q, setQ] = useState(''); const [ray, setRay] = useState('Tous');
@@ -110,7 +111,7 @@ function Parametres({ me, notif, retour, recharger, rechargerSup }) {
   const nomB = id => me.boutiques.find(x => x.id === id)?.nom || 'Toutes les boutiques';
   const enregImg = (action, cle, msg) => async v => { try { await api(action, { [cle]: v }); notif(v ? msg : 'Image retirée'); await recharger(); } catch (e) { notif(e.message, 1); } };
   const fin = me.entreprise.abonnement_fin ? new Date(me.entreprise.abonnement_fin).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : null;
-  const libR = { soir: 'Chaque soir', semaine: 'Chaque semaine', les_deux: 'Soir et semaine' }[me.entreprise.rapport] || 'Chaque soir';
+  const libR = !me.entreprise.option_whatsapp ? 'Non activé' : ({ soir: 'Chaque soir', semaine: 'Chaque semaine', les_deux: 'Soir et semaine' }[me.entreprise.rapport] || 'Chaque soir');
   const NAV = [['Mon entreprise', [['general', 'accueil', 'Général', me.entreprise.devise || 'FC'], ['rapport', 'rapport', 'Compte rendu WhatsApp', libR]]],
     ['Boutiques et équipe', [['boutiques', 'cartons', 'Boutiques', me.boutiques.length], ['equipe', 'clients', 'Équipe', eq.length || ''], ['supervision', 'cloche', 'Contrôle du superviseur', '']]],
     ['Compte', [['abonnement', 'carte', 'Abonnement', me.entreprise.essai ? 'Essai' : ''], ['profil', 'parametres', 'Mon profil', '']]]];
@@ -123,11 +124,7 @@ function Parametres({ me, notif, retour, recharger, rechargerSup }) {
       {ligne('Monnaie', 'Utilisée pour tous les prix et totaux.', <div className="chips">{['FC', '$'].map(d => <button key={d} className={p.devise === d ? 'on' : ''} onClick={() => setP({ ...p, devise: d })}>{d}</button>)}</div>)}
       {ligne('Début de la journée', p.debut_journee === 0 ? 'La caisse du jour repart à zéro à minuit.' : `La caisse repart à zéro à ${p.debut_journee}h00.`, <select value={p.debut_journee} onChange={e => setP({ ...p, debut_journee: Number(e.target.value) })}>{[...Array(24)].map((_, h) => <option key={h} value={h}>{h === 0 ? 'Minuit (00h00)' : `${String(h).padStart(2, '0')}h00`}</option>)}</select>)}
       <div className="pied-reg"><span className="muted">Les changements s'appliquent tout de suite pour toute l'équipe.</span><button className="btn petit" onClick={saveP}>Enregistrer</button></div></div>,
-    rapport: <div className="card groupe"><h2>Compte rendu WhatsApp</h2>
-      {ligne('WhatsApp du responsable', 'Le compte rendu et les alertes arrivent sur ce numéro.', <input value={p.whatsapp_patron} inputMode="tel" onChange={e => setP({ ...p, whatsapp_patron: e.target.value })} placeholder="ex : 0812345678" />)}
-      {ligne('Recevoir le compte rendu', 'Le résumé des ventes et ce qu\'il faut commander.', <div className="chips">{[['soir', 'Chaque soir'], ['semaine', 'Chaque semaine'], ['les_deux', 'Les deux']].map(([k, l]) => <button key={k} className={p.rapport === k ? 'on' : ''} onClick={() => setP({ ...p, rapport: k })}>{l}</button>)}</div>)}
-      {!me.whatsapp && <p className="muted" style={{ marginTop: 10 }}>L'envoi automatique sur WhatsApp sera activé par My automation.</p>}
-      <div className="pied-reg"><span className="muted">Les changements s'appliquent tout de suite.</span><button className="btn petit" onClick={saveP}>Enregistrer</button></div></div>,
+    rapport: <div className="owa-section"><ReglagesWhatsApp me={me} notif={notif} recharger={recharger} p={p} setP={setP} saveP={saveP} /></div>,
     boutiques: <div className="card groupe"><h2>Boutiques</h2><div className="list">{me.boutiques.map(x => <button key={x.id} className="item" onClick={() => setB(x)}><span className="ic3" style={{ width: 38, height: 38 }}><Icone n="cartons" t={19} /></span><div className="t"><b>{x.nom}</b><small>Chaque boutique a son propre stock</small></div><Icone n="chevron" t={18} className="chev" /></button>)}</div>
       <div style={{ height: 8 }} /><button className="btn sec" onClick={() => setB({ nom: '' })}>+ Ajouter une boutique</button></div>,
     equipe: <div className="card groupe"><h2>Équipe</h2><div className="list">{eq.map(x => <button key={x.id} className="item" onClick={() => setU({ ...x, pin: '' })}><Avatar nom={x.nom} photo={x.photo} t={42} /><div className="t"><b>{x.nom}</b><small>{x.role === 'patron' ? 'Responsable' : 'Vendeur'} · {nomB(x.boutique_id)}</small></div><Icone n="chevron" t={18} className="chev" /></button>)}</div>
@@ -135,6 +132,8 @@ function Parametres({ me, notif, retour, recharger, rechargerSup }) {
     supervision: <ParametresSupervision notif={notif} recharger={rechargerSup} />,
     abonnement: <div className="card groupe"><h2>Abonnement</h2>
       {ligne('Formule', me.entreprise.essai ? 'Essai gratuit de 7 jours' : 'Abonnement mensuel', <b>{me.entreprise.montant_mensuel ?? 10} $ / mois</b>)}
+      {me.entreprise.option_whatsapp && ligne('Compte rendu WhatsApp', 'Chaque soir à 20 h', <b>+{me.entreprise.option_whatsapp_prix ?? 1} $ / mois</b>)}
+      {me.entreprise.option_whatsapp && ligne('Total', 'Ce que vous payez chaque mois', <b>{me.entreprise.montant_total} $ / mois</b>)}
       {fin && ligne(me.entreprise.essai ? 'Fin de l\'essai' : 'Prochain paiement', 'My automation vous envoie le lien de paiement sur WhatsApp.', <b>{fin}</b>)}
       <a className="btn sec" style={{ marginTop: 12, textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }} href="https://wa.me/243831710181?text=Bonjour%2C%20je%20veux%20payer%20mon%20abonnement%20Hermes" target="_blank" rel="noreferrer"><Icone n="whatsapp" t={18} />Demander mon lien de paiement</a></div>,
     profil: <div className="card groupe"><h2>Mon profil</h2><ChoixImage titre="Ma photo" aide="Visible sur l'accueil et dans l'équipe." valeur={me.user.photo} mode="photo" rond notif={notif} enregistrer={enregImg('photo_save', 'photo', 'Photo enregistrée')} />

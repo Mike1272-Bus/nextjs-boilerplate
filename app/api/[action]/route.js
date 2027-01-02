@@ -5,9 +5,9 @@ import {
   db, Erreur, hashPin, checkPin, signSession, readSession, normTel,
   whatsappActif, envoyerWhatsApp, construireRapport, texteRapport,
   notifierN8n, abonnementValide, couleurOk, jourMetier, debutJour, decalerJour, heureDebut, venteValide,
-  journaliser, suivi, enEssai, ESSAI_JOURS, changerFinAbonnement
+  journaliser, suivi, enEssai, ESSAI_JOURS, changerFinAbonnement, prixMensuel, prixOption
 } from '../../../lib/server';
-import { creerFacture, appliquerPaiement, suivreFondeka, lirePaiementFondeka } from '../../../lib/paiement';
+import { creerFacture, appliquerPaiement, suivreFondeka, lirePaiementFondeka, ajusterFactureMois } from '../../../lib/paiement';
 import { alerteActive, envoyerAlerte, alerteNouveauCompte, alerteSuppressionCompte, alertePaiementDeclare } from '../../../lib/alerte';
 import { fondekaActif, fondekaEnvironnement, METHODES, telFondeka, devis, encaisser, messageErreur, STATUTS, TERMINAUX } from '../../../lib/fondeka';
 
@@ -26,8 +26,8 @@ async function session(sb) {
     const err = new Erreur('Abonnement suspendu. Contactez My automation pour le réactiver.', 402);
     err.couleurs = { couleur: e?.couleur, couleur2: e?.couleur2 };
     // Abonnement simplement arrivé à sa date de fin (pas suspendu à la main) : le client peut payer lui-même pour rentrer.
-    if (e && e.installation_payee && e.abonnement_actif !== false && Number(e.montant_mensuel) > 0) {
-      try { err.facture = (await creerFacture(sb, e, 'mensuel')).facture_id; err.montant = Number(e.montant_mensuel); err.nom = e.nom; err.fin = e.abonnement_fin || null; }
+    if (e && e.installation_payee && e.abonnement_actif !== false && prixMensuel(e) > 0) {
+      try { err.facture = (await creerFacture(sb, e, 'mensuel')).facture_id; err.montant = prixMensuel(e); err.nom = e.nom; err.fin = e.abonnement_fin || null; }
       catch (x) { console.warn('facture abonnement expiré :', x?.message || x); }
     }
     throw err;
@@ -102,7 +102,7 @@ async function admin(sb, b) {
 const aujourdhui = () => new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10);
 const ajouterJours = (base, n) => { const d = new Date(base + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const avecEssai = e => ({ ...e, essai: enEssai(e), essai_debut: enEssai(e) ? e.installation_payee_le : null });
-const CHAMPS_ADMIN = 'id,code,nom,devise,whatsapp_patron,couleur,couleur2,abonnement_actif,abonnement_fin,frais_installation,montant_mensuel,lien_paiement_installation,lien_paiement_mensuel,installation_payee,installation_payee_le';
+const CHAMPS_ADMIN = 'id,code,nom,devise,whatsapp_patron,couleur,couleur2,abonnement_actif,abonnement_fin,frais_installation,montant_mensuel,lien_paiement_installation,lien_paiement_mensuel,installation_payee,installation_payee_le,option_whatsapp,option_whatsapp_prix,option_whatsapp_le';
 const lienOk = v => /^https?:\/\/\S+$/i.test(String(v || '').trim());
 const OPERATEURS = ['mpesa', 'airtel', 'orange', 'mtn'];
 // Lien Fondeka général de l'abonnement, choisi selon le prix de la boutique (le montant est fixé dans le lien)
@@ -272,7 +272,8 @@ const actions = {
     const { data: ph } = await sb.from('utilisateurs').select('photo').eq('id', u.id).maybeSingle();
     return { user: { id: u.id, nom: u.nom, role: u.role, boutique_id: u.boutique_id, photo: ph?.photo || null },
       entreprise: { nom: e.nom, modules: e.modules, devise: e.devise, whatsapp_patron: e.whatsapp_patron, rapport: e.rapport,
-        couleur: e.couleur, couleur2: e.couleur2, logo: e.logo || null, abonnement_fin: e.abonnement_fin, essai: enEssai(e), montant_mensuel: e.montant_mensuel ?? 10, debut_journee: heureDebut(e) },
+        couleur: e.couleur, couleur2: e.couleur2, logo: e.logo || null, abonnement_fin: e.abonnement_fin, essai: enEssai(e), montant_mensuel: e.montant_mensuel ?? 10, debut_journee: heureDebut(e),
+        option_whatsapp: !!e.option_whatsapp, option_whatsapp_prix: Number(e.option_whatsapp_prix ?? 1), option_dispo: 'option_whatsapp' in e, montant_total: prixMensuel(e) },
       boutiques, whatsapp: whatsappActif() };
   },
 
@@ -505,14 +506,35 @@ const actions = {
     // Photos des articles (si la colonne existe) pour l'écran : sans effet sur le compte rendu WhatsApp
     const ids = [...new Set([...rapport.meilleurs, ...rapport.bas].map(x => x.article_id).filter(Boolean))];
     if (ids.length) { const { data, error } = await sb.from('articles').select('id,photo').in('id', ids); if (!error) rapport.photos = Object.fromEntries((data || []).filter(x => x.photo).map(x => [x.id, x.photo])); }
-    return { rapport };
+    // Texte prêt à partager soi-même sur WhatsApp (gratuit, sans l'option)
+    return { rapport, texte: texteRapport(e, rapport) };
   },
   async rapport_envoyer(sb, b) {
     const { u, e } = await session(sb); patron(u);
     const r = await construireRapport(sb, e, ['semaine', 'mois'].includes(b.periode) ? b.periode : 'jour');
     const texte = texteRapport(e, r);
+    if (!e.option_whatsapp) throw new Erreur('Activez le compte rendu WhatsApp dans Paramètres pour le recevoir automatiquement.');
     const res = await envoyerWhatsApp(e.whatsapp_patron, texte, { entreprise_id: e.id, sujet: 'rapport_manuel', utilisateur_id: u.id });
     return { envoye: res.ok, texte };
+  },
+
+  // ---------- Option « Compte rendu WhatsApp » : le client l'active ou l'arrête lui-même ----------
+  async option_whatsapp(sb, b) {
+    const { u, e } = await session(sb); patron(u);
+    if (!('option_whatsapp' in e)) throw new Erreur('Cette option arrive bientôt : contactez My automation.', 409);
+    const actif = b.actif === true;
+    const maj = { option_whatsapp: actif, option_whatsapp_le: new Date().toISOString() };
+    if (actif) {
+      const tel = normTel(b.whatsapp_patron ?? e.whatsapp_patron);
+      if (!tel) throw new Erreur('Écrivez d\'abord le numéro WhatsApp qui recevra le compte rendu.');
+      maj.whatsapp_patron = tel;
+    }
+    const { data, error } = await sb.from('entreprises').update(maj).eq('id', e.id).select('*').single();
+    if (error) throw new Erreur(error.message);
+    await ajusterFactureMois(sb, data);
+    await journaliser(e.id, actif ? 'option_whatsapp_activee' : 'option_whatsapp_arretee', { prix: prixOption({ ...data, option_whatsapp: true }), total: prixMensuel(data) }, u.id);
+    notifierN8n(actif ? 'option_whatsapp_activee' : 'option_whatsapp_arretee', data, { total: prixMensuel(data) });
+    return { option_whatsapp: actif, montant_total: prixMensuel(data) };
   },
 
   // ---------- Paramètres ----------
@@ -771,6 +793,10 @@ const actions = {
     if (couleurOk(b.couleur2)) maj.couleur2 = b.couleur2;
     if (typeof b.abonnement_actif === 'boolean') maj.abonnement_actif = b.abonnement_actif;
     if (b.devise === '$' || b.devise === 'FC') maj.devise = b.devise;
+    // Option compte rendu WhatsApp : Mike peut l'activer ou l'arrêter pour le client, et changer son prix
+    if (typeof b.option_whatsapp === 'boolean' && b.option_whatsapp !== !!avant.option_whatsapp) { maj.option_whatsapp = b.option_whatsapp; maj.option_whatsapp_le = new Date().toISOString(); }
+    const po = num(b.option_whatsapp_prix); if (po !== null && po >= 0 && po <= 100) maj.option_whatsapp_prix = po;
+    if (maj.option_whatsapp && !avant.whatsapp_patron) throw new Erreur('Ce client n\'a pas de numéro WhatsApp : ajoute-le d\'abord.');
     if (b.pin && !/^\d{4,6}$/.test(String(b.pin))) throw new Erreur('PIN : 4 à 6 chiffres.');
     // Date de fin : passe par le suivi des essais (prolongation d'essai = raison obligatoire, 1 fois, 3 jours max)
     const nouvelleFin = b.abonnement_fin === '' || b.abonnement_fin === null ? null
@@ -781,6 +807,7 @@ const actions = {
     if (error) throw new Erreur(error.message);
     if (!data?.length) throw new Erreur('Code entreprise inconnu.');
     const { id, ...ent } = data[0];
+    if ('option_whatsapp' in maj || 'option_whatsapp_prix' in maj || 'montant_mensuel' in maj) await ajusterFactureMois(sb, data[0]);
     let pin_change = false;
     if (b.pin) {
       // Nouveau PIN du responsable (le PIN n'est jamais lisible, on le remplace)

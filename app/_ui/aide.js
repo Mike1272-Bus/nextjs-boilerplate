@@ -12,13 +12,13 @@ const FAQ = [
   ['Comment ajouter la marchandise reçue ?', 'Ouvrez Réception, touchez les articles reçus, réglez la quantité de chacun, puis « Ajouter au stock ».'],
   ['Comment ajouter une deuxième boutique ?', 'Le responsable ouvre Paramètres, puis Boutiques, et ajoute la boutique. Chaque boutique a son propre stock.'],
   ['Comment payer mon abonnement ?', 'My automation vous envoie un lien de paiement sur WhatsApp avant la fin de votre abonnement. Vous payez par Mobile Money ou par carte.'],
-  ['Pourquoi je ne reçois pas le compte rendu ?', 'Vérifiez votre numéro WhatsApp dans Paramètres, puis Compte rendu WhatsApp. Le compte rendu part chaque soir.'],
+  ['Pourquoi je ne reçois pas le compte rendu ?', 'Le compte rendu arrive sur WhatsApp quand l\'option est activée (1 $ de plus par mois) : Paramètres, puis Compte rendu WhatsApp. Sans l\'option, ouvrez Rapport et touchez « Envoyer sur WhatsApp ».'],
 ];
 const ASTUCES = [
   'Mettez une photo à vos articles les plus vendus : vos vendeurs les trouvent plus vite à la caisse.',
   'Réglez le seuil d\'alerte de chaque article : Hermes vous dit quoi commander avant la rupture.',
   'Sur ordinateur, la touche V ouvre une nouvelle vente depuis n\'importe quel écran.',
-  'Le compte rendu du soir arrive sur WhatsApp : vous savez ce qui s\'est vendu sans passer à la boutique.',
+  'Avec l\'option WhatsApp, le compte rendu du soir arrive sur votre téléphone : vous savez ce qui s\'est vendu sans passer à la boutique.',
 ];
 
 function Etape({ fait, texte, action }) {
@@ -40,7 +40,7 @@ export function Aide({ me, retour, ouvrir }) {
     [true, 'Créer votre compte'],
     [nbArt >= 5, 'Ajouter 5 articles avec leur quantité', 'stock'],
     [!!vente, 'Faire votre première vente', 'vente'],
-    ...(p ? [[nbEq > 1, 'Ajouter un vendeur avec son code PIN', 'parametres'], [!!me.entreprise.whatsapp_patron, 'Recevoir le compte rendu sur WhatsApp', 'parametres']] : []),
+    ...(p ? [[nbEq > 1, 'Ajouter un vendeur avec son code PIN', 'parametres'], [!!me.entreprise.option_whatsapp, 'Recevoir le compte rendu sur WhatsApp', 'parametres']] : []),
   ];
   const faites = etapes.filter(e => e[0]).length;
   const faq = useMemo(() => FAQ.filter(([qq, r]) => !q || (qq + ' ' + r).toLowerCase().includes(q.toLowerCase())), [q]);

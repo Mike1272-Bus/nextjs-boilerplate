@@ -181,8 +181,8 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger, 
     <CaisseBandeau sup={sup} ouvrir={ouvrirControle} />
     {bandeau && <div className="card bandeau-essai" style={{ background: reste <= 2 ? 'var(--orange-f)' : 'var(--citron-f)', boxShadow: 'none' }}>
       <b style={{ display: 'block', color: reste <= 2 ? 'var(--orange)' : 'var(--citron-t)' }}>{me.entreprise.essai ? 'Essai gratuit' : 'Abonnement'} : {reste > 1 ? `encore ${reste} jours` : reste === 1 ? 'dernier jour demain' : 'dernier jour aujourd\'hui'} (jusqu'au {finFr})</b>
-      <span className="muted">Ensuite : {me.entreprise.montant_mensuel} $ par mois pour garder l'application active. Vos données restent en sécurité.</span>
-      {p && reste <= 3 && <a className="btn petit" style={{ marginTop: 10 }} href={`https://wa.me/243831710181?text=${encodeURIComponent(`Bonjour Mike, je veux continuer My automation pour ${me.entreprise.nom} (${me.entreprise.montant_mensuel} $ par mois).`)}`} target="_blank" rel="noreferrer">Continuer avec My automation</a>}
+      <span className="muted">Ensuite : {(me.entreprise.montant_total ?? me.entreprise.montant_mensuel)} $ par mois pour garder l'application active. Vos données restent en sécurité.</span>
+      {p && reste <= 3 && <a className="btn petit" style={{ marginTop: 10 }} href={`https://wa.me/243831710181?text=${encodeURIComponent(`Bonjour Mike, je veux continuer My automation pour ${me.entreprise.nom} (${(me.entreprise.montant_total ?? me.entreprise.montant_mensuel)} $ par mois).`)}`} target="_blank" rel="noreferrer">Continuer avec My automation</a>}
     </div>}
     <div className="colonnes">
       <div className="col">
@@ -249,8 +249,8 @@ function Accueil({ me, ouvrir, onLogout, notif, sup, ouvrirControle, recharger, 
       <CaisseBandeau sup={sup} ouvrir={ouvrirControle} />
       {bandeau && <div className="card" style={{ background: reste <= 2 ? 'var(--orange-f)' : 'var(--citron-f)', boxShadow: 'none' }}>
         <b style={{ display: 'block', color: reste <= 2 ? 'var(--orange)' : 'var(--citron-t)' }}>{me.entreprise.essai ? 'Essai gratuit' : 'Abonnement'} : {reste > 1 ? `encore ${reste} jours` : reste === 1 ? 'dernier jour demain' : 'dernier jour aujourd\'hui'} (jusqu'au {finFr})</b>
-        <span className="muted">{ios ? 'Vos données restent en sécurité.' : `Ensuite : ${me.entreprise.montant_mensuel} $ par mois pour garder l'application active. Vos données restent en sécurité.`}</span>
-        {p && reste <= 3 && !ios && <a className="btn petit" style={{ marginTop: 10 }} href={`https://wa.me/243831710181?text=${encodeURIComponent(`Bonjour Mike, je veux continuer My automation pour ${me.entreprise.nom} (${me.entreprise.montant_mensuel} $ par mois).`)}`} target="_blank" rel="noreferrer">Continuer : payer sur WhatsApp</a>}
+        <span className="muted">{ios ? 'Vos données restent en sécurité.' : `Ensuite : ${(me.entreprise.montant_total ?? me.entreprise.montant_mensuel)} $ par mois pour garder l'application active. Vos données restent en sécurité.`}</span>
+        {p && reste <= 3 && !ios && <a className="btn petit" style={{ marginTop: 10 }} href={`https://wa.me/243831710181?text=${encodeURIComponent(`Bonjour Mike, je veux continuer My automation pour ${me.entreprise.nom} (${(me.entreprise.montant_total ?? me.entreprise.montant_mensuel)} $ par mois).`)}`} target="_blank" rel="noreferrer">Continuer : payer sur WhatsApp</a>}
       </div>}
       {t && <section className="perf" aria-label="Performance">
         <Anneau v={evol} />

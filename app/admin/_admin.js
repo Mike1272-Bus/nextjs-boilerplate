@@ -3,6 +3,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { useBureau } from '../_ui/bureau';
 import { Icone, Barres, Jauges } from './_outils';
 import './admin.css';
+import { LogoWhatsApp, TuileWhatsApp } from '../_ui/optionwa';
+// Prix payé chaque mois : abonnement de base + option compte rendu WhatsApp
+const total = e => Math.round((Number(e?.montant_mensuel ?? 10) + (e?.option_whatsapp ? Number(e.option_whatsapp_prix ?? 1) : 0)) * 100) / 100;
 
 const post = async (action, body) => {
   const r = await fetch('/api/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -34,12 +37,12 @@ const dateFr = d => d ? new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', {
 const MSG = {
   lienInstallation: (e, lien) => `Bonjour ${e.patron_nom || ''} 👋\n\nMerci de faire confiance à My automation 🙏\n\nVotre application ${e.nom} est prête à être activée.\n\n📄 Votre facture d'installation : ${e.frais_installation} $\n👉 ${lien}\n\nVous y trouverez les moyens de paiement (M-Pesa, Airtel Money, Orange Money…).\n\nDès que le paiement est confirmé, je vous envoie votre accès.\n\n— Mike, My automation`,
   formulaire: (url) => `Bonjour,\n\nMerci pour votre intérêt pour My automation.\n\nCréez votre compte Hermes vous-même en 1 minute, avec 7 jours gratuits :\n${url}/inscription\n\nMike, My automation`,
-  acces: (e, pin, url, recu, vendeurs = []) => `Paiement reçu ✅ Merci ${e.patron_nom || ''} !\n${recu ? `🧾 Votre reçu : ${recu}\n` : ''}\nVotre application ${e.nom} est activée 🎉\n\n📲 Lien : ${url}\n🏢 Code entreprise : ${e.code}\n👤 Nom : ${e.patron_nom || ''}\n🔐 PIN : ${pin || '[votre PIN]'}\n\n${vendeurs.length ? `👥 Codes de vos vendeurs :\n${vendeurs.map(v => `• ${v.nom} : PIN ${v.pin}`).join('\n')}\n\n` : ''}Astuce : ouvrez le lien dans Chrome, puis menu ⋮ → « Ajouter à l'écran d'accueil ».\n\nAbonnement : ${e.montant_mensuel} $/mois.\nProchain paiement le ${dateFr(e.abonnement_fin)}.\n\n— Mike, My automation`,
-  accesEssai: (e, pin, url, vendeurs = []) => `Bonjour ${e.patron_nom || ''} 👋\n\nBienvenue chez My automation 🙏\n\nVotre application ${e.nom} est prête. L'installation est offerte.\n\n🎁 Essai gratuit de 7 jours : du ${dateFr(e.essai_debut || e.installation_payee_le)} au ${dateFr(e.abonnement_fin)}.\nEnsuite : ${e.montant_mensuel} $ par mois.\n\n📲 Lien : ${url}\n🏢 Code entreprise : ${e.code}\n👤 Nom : ${e.patron_nom || ''}\n🔐 PIN : ${pin || '[votre PIN]'}\n\n${vendeurs.length ? `👥 Codes de vos vendeurs :\n${vendeurs.map(v => `• ${v.nom} : PIN ${v.pin}`).join('\n')}\n\n` : ''}Astuce : ouvrez le lien dans Chrome, puis menu ⋮ → « Ajouter à l'écran d'accueil ».\n\nJe vous préviens 2 jours avant la fin de l'essai.\n\n— Mike, My automation`,
+  acces: (e, pin, url, recu, vendeurs = []) => `Paiement reçu ✅ Merci ${e.patron_nom || ''} !\n${recu ? `🧾 Votre reçu : ${recu}\n` : ''}\nVotre application ${e.nom} est activée 🎉\n\n📲 Lien : ${url}\n🏢 Code entreprise : ${e.code}\n👤 Nom : ${e.patron_nom || ''}\n🔐 PIN : ${pin || '[votre PIN]'}\n\n${vendeurs.length ? `👥 Codes de vos vendeurs :\n${vendeurs.map(v => `• ${v.nom} : PIN ${v.pin}`).join('\n')}\n\n` : ''}Astuce : ouvrez le lien dans Chrome, puis menu ⋮ → « Ajouter à l'écran d'accueil ».\n\nAbonnement : ${total(e)} $/mois.\nProchain paiement le ${dateFr(e.abonnement_fin)}.\n\n— Mike, My automation`,
+  accesEssai: (e, pin, url, vendeurs = []) => `Bonjour ${e.patron_nom || ''} 👋\n\nBienvenue chez My automation 🙏\n\nVotre application ${e.nom} est prête. L'installation est offerte.\n\n🎁 Essai gratuit de 7 jours : du ${dateFr(e.essai_debut || e.installation_payee_le)} au ${dateFr(e.abonnement_fin)}.\nEnsuite : ${total(e)} $ par mois.\n\n📲 Lien : ${url}\n🏢 Code entreprise : ${e.code}\n👤 Nom : ${e.patron_nom || ''}\n🔐 PIN : ${pin || '[votre PIN]'}\n\n${vendeurs.length ? `👥 Codes de vos vendeurs :\n${vendeurs.map(v => `• ${v.nom} : PIN ${v.pin}`).join('\n')}\n\n` : ''}Astuce : ouvrez le lien dans Chrome, puis menu ⋮ → « Ajouter à l'écran d'accueil ».\n\nJe vous préviens 2 jours avant la fin de l'essai.\n\n— Mike, My automation`,
   rappel: (e, lien) => { const essai = e.essai ? 'essai gratuit' : 'abonnement';
     const quand = e.jours > 1 ? `se termine dans ${e.jours} jours, le ${dateFr(e.abonnement_fin)}` : e.jours === 1 ? `se termine demain, le ${dateFr(e.abonnement_fin)}` : e.jours === 0 ? 'se termine aujourd\'hui' : `est terminé depuis le ${dateFr(e.abonnement_fin)}. Votre application est en pause`;
-    return `Bonjour ${e.patron_nom || ''} 👋\n\nVotre ${essai} My automation ${quand}.\n\nPour ${e.jours < 0 ? 'la réactiver' : 'garder votre application active'} : ${e.montant_mensuel} $ par mois.\n📄 Facture : ${lien}\n\nVos articles, ventes et clients restent en sécurité.\n\n— Mike, My automation`; },
-  rappelMois: (e, lien) => `Bonjour ${e.patron_nom || ''} 👋\n\nVotre abonnement My automation se termine le ${dateFr(e.abonnement_fin)}.\n\nPour garder votre application active :\n📄 Facture : ${e.montant_mensuel} $\n👉 ${lien}\n\nVos données restent en sécurité.\n\n— Mike, My automation`,
+    return `Bonjour ${e.patron_nom || ''} 👋\n\nVotre ${essai} My automation ${quand}.\n\nPour ${e.jours < 0 ? 'la réactiver' : 'garder votre application active'} : ${total(e)} $ par mois.\n📄 Facture : ${lien}\n\nVos articles, ventes et clients restent en sécurité.\n\n— Mike, My automation`; },
+  rappelMois: (e, lien) => `Bonjour ${e.patron_nom || ''} 👋\n\nVotre abonnement My automation se termine le ${dateFr(e.abonnement_fin)}.\n\nPour garder votre application active :\n📄 Facture : ${total(e)} $\n👉 ${lien}\n\nVos données restent en sécurité.\n\n— Mike, My automation`,
   moisRecu: (e, recu) => `Paiement reçu ✅ Merci ${e.patron_nom || ''} !\n\nVotre abonnement My automation est prolongé jusqu'au ${dateFr(e.abonnement_fin)}.\n${recu ? `🧾 Votre reçu : ${recu}\n` : ''}\nBonnes ventes 💪\n\n— Mike, My automation`
 };
 const Envoyer = ({ tel, texte, children }) => <a className="btn sec" style={{ display: 'block', textAlign: 'center', textDecoration: 'none', marginTop: 8 }} href={wa(tel, texte)} target="_blank" rel="noreferrer">{children}</a>;
@@ -154,7 +157,8 @@ export default function Admin({ debut }) {
   const afficher = (e) => {
     setEnt(e);
     setM({ code: e.code, devise: e.devise || 'FC', pin: '', couleur: e.couleur, couleur2: e.couleur2, abonnement_actif: e.abonnement_actif, abonnement_fin: e.abonnement_fin || '',
-      frais_installation: e.frais_installation, montant_mensuel: e.montant_mensuel, lien_paiement_installation: e.lien_paiement_installation || '', lien_paiement_mensuel: e.lien_paiement_mensuel || '' });
+      frais_installation: e.frais_installation, montant_mensuel: e.montant_mensuel, lien_paiement_installation: e.lien_paiement_installation || '', lien_paiement_mensuel: e.lien_paiement_mensuel || '',
+      option_whatsapp: !!e.option_whatsapp, option_whatsapp_prix: e.option_whatsapp_prix ?? 1 });
   };
 
   const creer = async e => {
@@ -178,6 +182,11 @@ export default function Admin({ debut }) {
     if (!j.ok) return setMsg2('❌ ' + j.erreur);
     afficher({ ...j.entreprise, patron_nom: ent?.patron_nom });
     setMsg2(`✅ ${j.entreprise.nom} : abonnement ${j.entreprise.abonnement_actif ? 'actif' : 'suspendu'}${j.entreprise.abonnement_fin ? ' jusqu\'au ' + j.entreprise.abonnement_fin : ''}, monnaie ${j.entreprise.devise}${j.pin_change ? `, nouveau PIN ${m.pin}` : ''}, enregistré.`);
+  };
+  const basculerOption = async c => {
+    const j = await post('admin_modifier', { code: c.code, option_whatsapp: !c.option_whatsapp, admin_key: cle });
+    if (!j.ok) return alert(j.erreur);
+    await chargerVue(cle, true);
   };
   const paiement = async type => {
     if (type === 'installation' && pin && !/^\d{4,6}$/.test(pin)) return setMsg2('❌ PIN : 4 à 6 chiffres.');
@@ -238,8 +247,8 @@ export default function Admin({ debut }) {
   const clients = useMemo(() => (d?.clients || []).map(c => ({ ...c, statut: statutDe(c) })), [d, essaisParCode]);
   const cherche = s => !q || (s.nom + ' ' + s.code + ' ' + (s.patron_nom || '') + ' ' + (s.whatsapp_patron || '')).toLowerCase().includes(q.toLowerCase());
   const nb = st => clients.filter(c => st === 'essai' ? c.statut === 'essai' || c.statut === 'risque' : c.statut === st).length;
-  const filtres = [['tous', 'Tous', clients.length], ['essai', 'En essai', nb('essai')], ['paye', 'Payés', nb('paye')], ['expire', 'Expirés', nb('expire')], ['risque', 'À risque', nb('risque')]];
-  const visibles = clients.filter(c => (filtre === 'tous' || (filtre === 'essai' ? ['essai', 'risque'].includes(c.statut) : c.statut === filtre)) && cherche(c));
+  const filtres = [['tous', 'Tous', clients.length], ['essai', 'En essai', nb('essai')], ['paye', 'Payés', nb('paye')], ['expire', 'Expirés', nb('expire')], ['risque', 'À risque', nb('risque')], ['whatsapp', 'Avec WhatsApp', clients.filter(c => c.option_whatsapp).length]];
+  const visibles = clients.filter(c => (filtre === 'tous' || (filtre === 'whatsapp' ? c.option_whatsapp : filtre === 'essai' ? ['essai', 'risque'].includes(c.statut) : c.statut === filtre)) && cherche(c));
 
   const factures = d?.factures || [];
   const payees = factures.filter(f => f.statut === 'payee');
@@ -305,11 +314,11 @@ export default function Admin({ debut }) {
       <ul>{parts.map(([k, c, v]) => <li key={k}><i style={{ background: c }} />{{ paye: 'Payés', essai: 'En essai', attente: 'En attente', expire: 'Expirés' }[k]}<b>{v}</b></li>)}</ul></div>;
   };
   const TableClients = ({ liste, wa: avecWa, max }) => !liste.length ? <p className="a-vide">Aucun client ici pour le moment.</p> : bureau ?
-    <table className="a-table"><thead><tr><th>Code</th><th>Entreprise</th>{avecWa && <th>WhatsApp</th>}<th>Statut</th><th>Fin</th><th className="n">Articles</th><th className="n">Ventes</th><th /></tr></thead>
+    <table className="a-table"><thead><tr><th>Code</th><th>Entreprise</th>{avecWa && <th>WhatsApp</th>}<th>Statut</th><th>Fin</th>{avecWa && <th className="n">Par mois</th>}<th className="n">Articles</th><th className="n">Ventes</th><th /></tr></thead>
       <tbody>{liste.slice(0, max || 999).map(c => <tr key={c.code} className={avecWa && premier?.code === c.code ? 'sel' : ''} onClick={() => avecWa ? choisir(c) : ouvrirFiche(c.code)}>
         <td><span className="a-code">{c.code}</span></td><td><b>{c.nom}</b></td>
-        {avecWa && <td>{c.whatsapp_patron ? <span className="a-tel"><Icone n="whatsapp" t={16} />{telFr(c.whatsapp_patron)}</span> : <span className="muted">—</span>}</td>}
-        <td><Badge s={c.statut} /></td><td>{finTxt(c)}</td><td className="n">{c.nb_articles}</td><td className="n">{c.nb_ventes}</td>
+        {avecWa && <td>{c.option_whatsapp ? <span className="a-owa"><LogoWhatsApp t={18} />Activé</span> : <span className="muted">Non</span>}</td>}
+        <td><Badge s={c.statut} /></td><td>{finTxt(c)}</td>{avecWa && <td className="n"><b>{total(c)} $</b></td>}<td className="n">{c.nb_articles}</td><td className="n">{c.nb_ventes}</td>
         <td><button type="button" className="a-lien" onClick={ev => { ev.stopPropagation(); ouvrirFiche(c.code); }}>Ouvrir</button></td></tr>)}</tbody></table>
     : <div className="a-liste">{liste.slice(0, max || 999).map(c => <button type="button" key={c.code} className="a-ligne" onClick={() => ouvrirFiche(c.code)}>
       <span className="a-ini">{ini(c.nom)}</span><span className="t"><b>{c.nom}</b><small>{c.code} · {c.statut === 'paye' ? 'jusqu\'au ' + finTxt(c) : c.statut === 'expire' ? 'fini le ' + finTxt(c) : 'fin ' + finTxt(c)}</small></span><Badge s={c.statut} /></button>)}</div>;
@@ -371,8 +380,12 @@ export default function Admin({ debut }) {
       <div><dt>WhatsApp</dt><dd>{premier.whatsapp_patron ? <span className="a-tel"><Icone n="whatsapp" t={15} />{telFr(premier.whatsapp_patron)}</span> : '—'}</dd></div>
       <div><dt>Client depuis</dt><dd>{new Date(premier.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}</dd></div>
       <div><dt>Abonnement</dt><dd>{premier.montant_mensuel} $ par mois</dd></div>
+      {premier.option_whatsapp && <div><dt>Compte rendu WhatsApp</dt><dd>+{premier.option_whatsapp_prix ?? 1} $</dd></div>}
+      <div><dt>Total par mois</dt><dd><b>{total(premier)} $</b></dd></div>
       <div><dt>Activé</dt><dd>{premier.nb_articles >= 5 && premier.nb_ventes >= 1 ? <span className="a-ok"><Icone n="valide" t={17} />5 articles et 1 vente</span> : `${premier.nb_articles} articles · ${premier.nb_ventes} ventes`}</dd></div>
     </dl>
+    <div className="a-owa-bloc"><TuileWhatsApp t={38} /><span className="t"><b>Envoi automatique</b><small>{premier.option_whatsapp ? 'Compte rendu chaque soir à 20 h' : 'Pas activé par le client'}</small></span>
+      <button type="button" role="switch" aria-checked={!!premier.option_whatsapp} aria-label="Compte rendu WhatsApp" className={'a-inter' + (premier.option_whatsapp ? ' on' : '')} onClick={() => basculerOption(premier)}><i /></button></div>
     <p className="a-sur">Ventes des 7 jours</p>
     {v7 ? <Barres valeurs={v7.ventes} etiquettes={v7.jours.map(j => new Date(j + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short' }).slice(0, 2))} fort={6} format={v => v} haut={130} /> : <div className="squelette" style={{ height: 130 }} />}
     <div className="a-actions"><button type="button" className="btn" onClick={() => ouvrirFiche(premier.code)}><Icone n="lien" t={19} />Paiement et accès</button>
@@ -467,7 +480,7 @@ export default function Admin({ debut }) {
 
   const ListeRappels = ({ max }) => !rappels ? <div className="squelette" style={{ height: 90 }} /> : rappels.length === 0 ? <p className="a-vide">Aucun rappel à envoyer.</p>
     : <div className="a-faire">{rappels.slice(0, max || 99).map(x => <div key={x.code} className="a-fl"><span className={'ico-k' + (x.jours < 0 ? ' dan' : x.jours === 0 ? ' att' : '')}><Icone n="cloche" t={20} /></span>
-      <span className="t"><b>{x.nom}</b><small>{x.essai ? 'Essai' : 'Abonnement'} · {x.jours > 0 ? `fin dans ${x.jours} j` : x.jours === 0 ? 'fin aujourd\'hui' : `fini depuis ${-x.jours} j`} · {x.montant_mensuel} $</small></span>
+      <span className="t"><b>{x.nom}</b><small>{x.essai ? 'Essai' : 'Abonnement'} · {x.jours > 0 ? `fin dans ${x.jours} j` : x.jours === 0 ? 'fin aujourd\'hui' : `fini depuis ${-x.jours} j`} · {total(x)} $</small></span>
       {!x.facture ? <button type="button" className="a-pill" onClick={() => factureRappel(x)}>Préparer</button> : <a className="a-pill vert" href={wa(x.whatsapp_patron, MSG.rappel(x, lienF(x.facture)))} target="_blank" rel="noreferrer"><Icone n="envoyer" t={15} />Envoyer</a>}</div>)}</div>;
   const ecranPaiements = <>
     <div className="a-kpis">
@@ -509,12 +522,12 @@ export default function Admin({ debut }) {
   </div>;
 
   // Prix d'abonnement : ceux de Mike, ceux des clients, et ceux qui ont déjà un lien
-  const prixMensuels = [...new Set([1, 4.9, 7.9, 8.9, 10, ...clients.map(c => Number(c.montant_mensuel)).filter(n => n > 0),
+  const prixMensuels = [...new Set([1, 4.9, 7.9, 8.9, 10, ...clients.map(c => total(c)).filter(n => n > 0),
     ...Object.keys(pp).filter(k => /^fondeka_mensuel_\d/.test(k)).map(k => Number(k.slice(16).replace('_', '.')))])].sort((a, b) => a - b);
   const ecranMoyens = <div className={'a-grille' + (bureau ? ' g-21' : '')}>
     <section className="a-carte"><h3>Liens Fondeka</h3><p className="muted">Un lien par montant, car le montant est fixé dans le lien. Un lien mis sur la fiche d'un client passe avant ces liens généraux.</p>
       <h3 className="h2">Abonnement mensuel</h3><p className="muted">Une ligne par prix. Le client voit le bouton « Payer par lien » seulement si son prix a un lien.</p>
-      <div className="a-champs">{prixMensuels.map(m => { const k = cleMensuel(m); return <div key={k}><label>Abonnement {String(m).replace('.', ',')} $ <small>({clients.filter(c => Number(c.montant_mensuel) === m).length} client{clients.filter(c => Number(c.montant_mensuel) === m).length > 1 ? 's' : ''})</small></label>
+      <div className="a-champs">{prixMensuels.map(m => { const k = cleMensuel(m); return <div key={k}><label>Abonnement {String(m).replace('.', ',')} $ <small>({clients.filter(c => total(c) === m).length} client{clients.filter(c => total(c) === m).length > 1 ? 's' : ''})</small></label>
         <input value={pp[k] || ''} onChange={e => setPp({ ...pp, [k]: e.target.value })} placeholder="https://pay.fondeka.com/p/…" inputMode="url" /></div>; })}</div>
       <h3 className="h2">Installation</h3>
       <div className="a-champs">{[['fondeka_install_10', 'Installation 10 $'], ['fondeka_install_15', 'Installation 15 $'], ['fondeka_install_20', 'Installation 20 $']].map(([k, l]) =>
@@ -563,7 +576,7 @@ export default function Admin({ debut }) {
     <div className="a-col">
       <section className="a-carte"><div className="a-pt"><span className="a-ini grand">{ini(ent.nom)}</span><div><h3>{ent.nom}</h3><small>Code {ent.code}{ent.patron_nom ? ' · ' + ent.patron_nom : ''}</small></div></div>
         <p className="a-statut" style={{ color: statut.c }}>{statut.t.replace(/^[^\p{L}\p{N}]+/u, '')}</p>
-        <p className="muted">Installation {ent.frais_installation} $ · Abonnement {ent.montant_mensuel} $ par mois</p>{!/^Client chargé/.test(msg2) && <Note t={msg2} />}
+        <p className="muted">Installation {ent.frais_installation} $ · Abonnement {ent.montant_mensuel} ${ent.option_whatsapp ? ` + compte rendu WhatsApp ${ent.option_whatsapp_prix ?? 1} $ = ${total(ent)} $` : ''} par mois</p>{!/^Client chargé/.test(msg2) && <Note t={msg2} />}
         {!ent.whatsapp_patron && <p className="a-note"><Icone n="alerte" t={17} />Pas de WhatsApp enregistré : WhatsApp te demandera de choisir le contact.</p>}</section>
       <section className="a-carte"><h3>Paiement et accès</h3>
         {!ent.installation_payee && <>
@@ -576,7 +589,7 @@ export default function Admin({ debut }) {
         {(envoi === 'installation' || (ent.installation_payee && envoi !== 'mensuel')) && <a className="btn sec" href={wa(ent.whatsapp_patron, ent.essai ? MSG.accesEssai(ent, pin, url, vendeursPins) : MSG.acces(ent, pin, url, envoi === 'installation' ? recu : '', vendeursPins))} target="_blank" rel="noreferrer"><Icone n="whatsapp" t={18} />Envoyer l'accès sur WhatsApp</a>}
         {ent.essai && <><label>PIN à mettre dans le message (vide = « [votre PIN] »)</label><input value={pin} onChange={e => setPin(e.target.value)} inputMode="numeric" maxLength={6} /></>}
         {ent.installation_payee && <>
-          {!factures_.mensuel ? <button type="button" className="btn sec" onClick={() => creerFacture('mensuel')}><Icone n="rapport" t={18} />Créer la facture du mois ({ent.montant_mensuel} $)</button>
+          {!factures_.mensuel ? <button type="button" className="btn sec" onClick={() => creerFacture('mensuel')}><Icone n="rapport" t={18} />Créer la facture du mois ({total(ent)} $)</button>
             : <a className="btn sec" href={wa(ent.whatsapp_patron, MSG.rappelMois(ent, lienF(factures_.mensuel)))} target="_blank" rel="noreferrer"><Icone n="whatsapp" t={18} />Envoyer la facture du mois</a>}
           <button type="button" className="btn" onClick={() => paiement('mensuel')}><Icone n="ok" t={19} />Mois payé, +30 jours{ent.essai ? ' après l\'essai' : ''}</button>
           {envoi === 'mensuel' && <a className="btn sec" href={wa(ent.whatsapp_patron, MSG.moisRecu(ent, recu))} target="_blank" rel="noreferrer"><Icone n="whatsapp" t={18} />Envoyer la confirmation</a>}
@@ -592,6 +605,8 @@ export default function Admin({ debut }) {
         <input value={m.raison_prolongation || ''} onChange={e => setM({ ...m, raison_prolongation: e.target.value })} maxLength={300} placeholder="ex : attend son salaire" />
         <p className="muted">Une seule prolongation par essai, 3 jours au maximum.</p></>}
       <Paiement v={m} set={x => setM({ ...m, ...x })} />
+      <label>Compte rendu WhatsApp (option payante)</label><div className="a-chips p">{[[true, 'Activé'], [false, 'Non']].map(([v, l]) => <button type="button" key={l} className={m.option_whatsapp === v ? 'on' : ''} onClick={() => setM({ ...m, option_whatsapp: v })}>{l}</button>)}</div>
+      <label>Prix de l'option ($ par mois)</label><input value={m.option_whatsapp_prix} onChange={e => setM({ ...m, option_whatsapp_prix: e.target.value })} inputMode="decimal" />
       <label>Monnaie des articles</label><div className="a-chips p">{[['FC', 'Franc congolais (FC)'], ['$', 'Dollar ($)']].map(([k, l]) => <button type="button" key={k} className={m.devise === k ? 'on' : ''} onClick={() => setM({ ...m, devise: k })}>{l}</button>)}</div>
       <label>Nouveau PIN du responsable (vide = garder l'actuel)</label><input value={m.pin || ''} onChange={e => setM({ ...m, pin: e.target.value.replace(/\D/g, '') })} inputMode="numeric" maxLength={6} placeholder="ex : 4827" />
       <details className="a-details"><summary>Couleurs de l'app</summary><Couleurs c1={m.couleur} c2={m.couleur2} onChange={(a, b) => setM({ ...m, couleur: a, couleur2: b })} /></details>
