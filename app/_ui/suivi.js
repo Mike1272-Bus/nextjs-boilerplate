@@ -120,7 +120,7 @@ export function Rapport({ me, notif, retour, recharger }) {
     <div className="page cr-p">
       <p className="sous-titre-page">{me.entreprise.nom} · {new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
       <div className="barre-outils noprint"><div className="tabs"><button className={periode === 'jour' ? 'on' : ''} onClick={() => setPeriode('jour')}>Aujourd'hui</button><button className={periode === 'semaine' ? 'on' : ''} onClick={() => setPeriode('semaine')}>7 jours</button><button className={periode === 'mois' ? 'on' : ''} onClick={() => setPeriode('mois')}>30 jours</button></div>
-        <span className="outils-d"><button className="btn sec petit" onClick={() => window.print()}><Icone n="rapport" t={18} />{bureau ? 'Enregistrer en PDF' : 'PDF'}</button><button className="btn sec petit" onClick={partager} disabled={!texte}><LogoWhatsApp t={19} />Envoyer sur WhatsApp</button></span></div>
+        <span className="outils-d"><button className="btn sec petit" onClick={() => window.print()}><Icone n="rapport" t={18} />{bureau ? 'Enregistrer en PDF' : 'PDF'}</button><button className="btn sec petit" onClick={partager} disabled={!texte}><LogoWhatsApp t={19} />{bureau ? 'Envoyer sur WhatsApp' : 'Envoyer'}</button></span></div>
       {!r ? <div className="squelette" style={{ height: 300 }} /> : <>
         <div className="kpis-cr">
           <div className="kpi-cr fonce"><span className="l"><span className="ic3"><Icone n="argent" t={18} /></span>Total des ventes</span><b>{money(r.total, d)}</b><small>{evol !== null ? <><em>{evol >= 0 ? '+' : ''}{evol} %</em> par rapport à hier</> : `ventes ${libP}`}</small></div>

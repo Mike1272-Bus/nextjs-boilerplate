@@ -116,7 +116,7 @@ function Parametres({ me, notif, retour, recharger, rechargerSup }) {
     ['Boutiques et équipe', [['boutiques', 'cartons', 'Boutiques', me.boutiques.length], ['equipe', 'clients', 'Équipe', eq.length || ''], ['supervision', 'cloche', 'Contrôle du superviseur', '']]],
     ['Compte', [['abonnement', 'carte', 'Abonnement', me.entreprise.essai ? 'Essai' : ''], ['profil', 'parametres', 'Mon profil', '']]]];
   const actif = sec || (bureau ? 'general' : null);
-  const titres = Object.fromEntries(NAV.flatMap(g => g[1]).map(x => [x[0], x[2]]));
+  const titres = { ...Object.fromEntries(NAV.flatMap(g => g[1]).map(x => [x[0], x[2]])), rapport: 'Compte rendu' };
   const ligne = (t, s, ctrl) => <div className="rangee"><div className="t"><b>{t}</b><small>{s}</small></div><div className="ctrl">{ctrl}</div></div>;
   const sections = {
     general: <div className="card groupe"><h2>Identité et caisse</h2>
